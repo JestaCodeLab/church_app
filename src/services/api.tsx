@@ -415,9 +415,6 @@ export const adminAPI = {
 
   // SMS Sender ID Management
   getSenderIds: (params?: any) => api.get('/admin/sender-ids', { params }),
-  approveSenderId: (merchantId: string) => api.post(`/admin/sender-ids/${merchantId}/approve`),
-  rejectSenderId: (merchantId: string, reason: string) =>
-    api.post(`/admin/sender-ids/${merchantId}/reject`, { reason }),
 
   // Finance KYC Management
   financeKyc: {

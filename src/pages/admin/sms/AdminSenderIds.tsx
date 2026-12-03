@@ -11,10 +11,8 @@ import {
   Calendar,
   Building2,
   MessageSquare,
-  Check,
-  X,
-  Trash2,
-  Edit2
+  RefreshCw,
+  Trash2
 } from 'lucide-react';
 import api from '../../../services/api';
 import { showToast } from '../../../utils/toasts';
@@ -24,7 +22,7 @@ interface SenderIdRequest {
   churchName: string;
   email: string;
   senderId: string;
-  status: 'pending' | 'approved' | 'rejected';
+  status: 'pending' | 'approved' | 'rejected' | 'revoked';
   registeredAt: string;
   approvedAt: string | null;
   rejectionReason: string | null;
@@ -33,34 +31,16 @@ interface SenderIdRequest {
 const AdminSenderIds = () => {
   const [senderIds, setSenderIds] = useState<SenderIdRequest[]>([]);
   const [loading, setLoading] = useState(true);
-  const [approving, setApproving] = useState<string | null>(null);
-  const [rejecting, setRejecting] = useState<string | null>(null);
-
-  const [statusFilter, setStatusFilter] = useState<'all' | 'pending' | 'approved' | 'rejected'>('all');
+  const [statusFilter, setStatusFilter] = useState<'all' | 'pending' | 'approved' | 'rejected' | 'revoked'>('all');
   const [searchTerm, setSearchTerm] = useState('');
-  const [showRejectModal, setShowRejectModal] = useState(false);
-  const [rejectData, setRejectData] = useState<{ merchantId: string; senderId: string } | null>(null);
-  const [rejectReason, setRejectReason] = useState('');
-
-  // ✅ NEW: State for credentials modal
-  const [showCredentialsModal, setShowCredentialsModal] = useState(false);
-  const [credentialsData, setCredentialsData] = useState<{ merchantId: string; churchName: string } | null>(null);
-  const [clientId, setClientId] = useState('');
-  const [clientSecret, setClientSecret] = useState('');
-  const [storingCredentials, setStoringCredentials] = useState(false);
-  const [isReapproval, setIsReapproval] = useState(false);
-
   // ✅ NEW: State for revoke modal
   const [showRevokeModal, setShowRevokeModal] = useState(false);
   const [revokeData, setRevokeData] = useState<{ merchantId: string; senderId: string } | null>(null);
   const [revokeReason, setRevokeReason] = useState('');
   const [revoking, setRevoking] = useState<string | null>(null);
 
-  // ✅ NEW: State for edit pending sender ID modal
-  const [showEditModal, setShowEditModal] = useState(false);
-  const [editData, setEditData] = useState<{ merchantId: string; senderId: string; churchName: string } | null>(null);
-  const [editSenderId, setEditSenderId] = useState('');
-  const [updating, setUpdating] = useState(false);
+  const [syncing, setSyncing] = useState(false);
+  const [unblocking, setUnblocking] = useState<string | null>(null);
 
   const [stats, setStats] = useState({ pending: 0, approved: 0, rejected: 0 });
 
@@ -105,54 +85,34 @@ const AdminSenderIds = () => {
     }
   };
 
-  const handleApproveSenderId = async (merchantId: string, churchName: string) => {
-    // ✅ NEW: Show credentials modal instead of approving directly
-    setCredentialsData({ merchantId, churchName });
-    setClientId('');
-    setClientSecret('');
-    setIsReapproval(false);
-    setShowCredentialsModal(true);
-  };
-
-  // ✅ NEW: Handle storing credentials after approval
-  const handleStoreCredentials = async () => {
-    if (!credentialsData || !clientId.trim() || !clientSecret.trim()) {
-      showToast.error('Please provide both Client ID and Client Secret');
-      return;
-    }
-
+  const handleSync = async () => {
     try {
-      setStoringCredentials(true);
-      
-      // If this is NOT a reapproval, first approve the sender ID
-      if (!isReapproval) {
-        const approveResponse = await api.post(`/admin/sender-ids/${credentialsData.merchantId}/approve`);
-        showToast.success('Sender ID approved!');
+      setSyncing(true);
+      const response = await api.post('/admin/sender-ids/sync');
+      showToast.success(response.data.message);
+      const missing: string[] = response.data.data?.missing || [];
+      if (missing.length > 0) {
+        showToast.error(`Not found at FlockText: ${missing.join(', ')}`);
       }
-
-      // Store/update the credentials
-      const credResponse = await api.post(`/admin/sender-ids/${credentialsData.merchantId}/credentials`, {
-        clientId: clientId.trim(),
-        clientSecret: clientSecret.trim()
-      });
-      
-      showToast.success(isReapproval ? 'Credentials updated successfully!' : 'Hubtel credentials stored successfully!');
-      setShowCredentialsModal(false);
       await fetchSenderIds();
     } catch (error: any) {
-      showToast.error(error.response?.data?.message || 'Failed to process sender ID');
+      showToast.error(error.response?.data?.message || 'Failed to refresh from FlockText');
     } finally {
-      setStoringCredentials(false);
+      setSyncing(false);
     }
   };
 
-  // ✅ NEW: Handle reapproval for already approved sender IDs
-  const handleReapproveSenderId = async (merchantId: string, churchName: string) => {
-    setCredentialsData({ merchantId, churchName });
-    setClientId('');
-    setClientSecret('');
-    setIsReapproval(true);
-    setShowCredentialsModal(true);
+  const handleUnblock = async (merchantId: string) => {
+    try {
+      setUnblocking(merchantId);
+      const response = await api.post(`/admin/sender-ids/${merchantId}/unblock`);
+      showToast.success(response.data.message);
+      await fetchSenderIds();
+    } catch (error: any) {
+      showToast.error(error.response?.data?.message || 'Failed to unblock sender ID');
+    } finally {
+      setUnblocking(null);
+    }
   };
 
   // ✅ NEW: Handle opening revoke modal
@@ -165,7 +125,7 @@ const AdminSenderIds = () => {
   // ✅ NEW: Handle revoking approved sender ID
   const handleRevokeSenderId = async () => {
     if (!revokeData || !revokeReason.trim()) {
-      showToast.error('Please provide a reason for revocation');
+      showToast.error('Please provide a reason');
       return;
     }
 
@@ -179,72 +139,9 @@ const AdminSenderIds = () => {
       setShowRevokeModal(false);
       await fetchSenderIds();
     } catch (error: any) {
-      showToast.error(error.response?.data?.message || 'Failed to revoke sender ID');
+      showToast.error(error.response?.data?.message || 'Failed to block sender ID');
     } finally {
       setRevoking(null);
-    }
-  };
-
-  const handleOpenRejectModal = (merchantId: string, senderId: string) => {
-    setRejectData({ merchantId, senderId });
-    setRejectReason('');
-    setShowRejectModal(true);
-  };
-
-  // ✅ NEW: Handle opening edit modal for pending sender IDs
-  const handleOpenEditModal = (merchantId: string, senderId: string, churchName: string) => {
-    setEditData({ merchantId, senderId, churchName });
-    setEditSenderId(senderId);
-    setShowEditModal(true);
-  };
-
-  // ✅ NEW: Handle updating pending sender ID
-  const handleUpdateSenderId = async () => {
-    if (!editData || !editSenderId.trim()) {
-      showToast.error('Please provide a sender ID');
-      return;
-    }
-
-    if (editSenderId === editData.senderId) {
-      showToast.error('Please enter a different sender ID');
-      return;
-    }
-
-    try {
-      setUpdating(true);
-      const response = await api.post(`/admin/sender-ids/${editData.merchantId}/update-pending`, {
-        senderId: editSenderId.trim()
-      });
-
-      showToast.success(response.data.message || 'Sender ID updated successfully!');
-      setShowEditModal(false);
-      await fetchSenderIds();
-    } catch (error: any) {
-      showToast.error(error.response?.data?.message || 'Failed to update sender ID');
-    } finally {
-      setUpdating(false);
-    }
-  };
-
-  const handleRejectSenderId = async () => {
-    if (!rejectData || !rejectReason.trim()) {
-      showToast.error('Please provide a rejection reason');
-      return;
-    }
-
-    try {
-      setRejecting(rejectData.merchantId);
-      const response = await api.post(`/admin/sender-ids/${rejectData.merchantId}/reject`, {
-        reason: rejectReason.trim()
-      });
-
-      showToast.success(response.data.message);
-      setShowRejectModal(false);
-      await fetchSenderIds();
-    } catch (error: any) {
-      showToast.error(error.response?.data?.message || 'Failed to reject sender ID');
-    } finally {
-      setRejecting(null);
     }
   };
 
@@ -261,6 +158,7 @@ const AdminSenderIds = () => {
         return <CheckCircle className="w-5 h-5 text-green-600 dark:text-green-400" />;
       case 'pending':
         return <Clock className="w-5 h-5 text-yellow-600 dark:text-yellow-400 animate-spin" />;
+      case 'revoked':
       case 'rejected':
         return <XCircle className="w-5 h-5 text-red-600 dark:text-red-400" />;
       default:
@@ -274,6 +172,7 @@ const AdminSenderIds = () => {
         return 'bg-green-100 dark:bg-green-900/30 text-green-800 dark:text-green-200 border border-green-300 dark:border-green-700';
       case 'pending':
         return 'bg-yellow-100 dark:bg-yellow-900/30 text-yellow-800 dark:text-yellow-200 border border-yellow-300 dark:border-yellow-700';
+      case 'revoked':
       case 'rejected':
         return 'bg-red-100 dark:bg-red-900/30 text-red-800 dark:text-red-200 border border-red-300 dark:border-red-700';
       default:
@@ -292,13 +191,23 @@ const AdminSenderIds = () => {
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div>
-        <h1 className="text-2xl font-bold text-gray-900 dark:text-gray-100">
-          SMS Sender IDs
-        </h1>
-        <p className="text-gray-600 dark:text-gray-400 mt-2">
-          Manage and approve custom sender ID requests from churches
-        </p>
+      <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-bold text-gray-900 dark:text-gray-100">
+            SMS Sender IDs
+          </h1>
+          <p className="text-gray-600 dark:text-gray-400 mt-2">
+            Approval is handled by FlockText. Statuses refresh every 15 minutes.
+          </p>
+        </div>
+        <button
+          onClick={handleSync}
+          disabled={syncing}
+          className="px-4 py-2 bg-primary-600 hover:bg-primary-700 disabled:bg-gray-300 text-white rounded-lg font-medium flex items-center justify-center gap-2 transition-colors"
+        >
+          <RefreshCw className={`w-4 h-4 ${syncing ? 'animate-spin' : ''}`} />
+          <span>Refresh from FlockText</span>
+        </button>
       </div>
 
       {/* Stats */}
@@ -369,6 +278,7 @@ const AdminSenderIds = () => {
               <option value="pending">Pending ({stats.pending})</option>
               <option value="approved">Approved ({stats.approved})</option>
               <option value="rejected">Rejected ({stats.rejected})</option>
+              <option value="revoked">Blocked</option>
             </select>
           </div>
         </div>
@@ -429,7 +339,7 @@ const AdminSenderIds = () => {
                       <div className="flex items-center space-x-2">
                         {getStatusIcon(item.status)}
                         <span className={`px-3 py-1 rounded-full text-xs font-medium ${getStatusBadgeColor(item.status)}`}>
-                          {item.status.charAt(0).toUpperCase() + item.status.slice(1)}
+                          {item.status === 'revoked' ? 'Blocked' : item.status.charAt(0).toUpperCase() + item.status.slice(1)}
                         </span>
                       </div>
                     </td>
@@ -446,66 +356,29 @@ const AdminSenderIds = () => {
                       </div>
                     </td>
                     <td className="px-6 py-4 text-right">
-                      {item.status === 'pending' && (
-                        <div className="flex items-center justify-end gap-2">
-                          <button
-                            onClick={() => handleOpenEditModal(item.merchantId, item.senderId, item.churchName)}
-                            title="Edit sender ID"
-                            className="px-3 py-2 bg-primary-600 hover:bg-primary-700 text-white text-sm rounded-lg font-medium flex items-center gap-1.5 transition-colors"
-                          >
-                            <Edit2 className="w-4 h-4" />
-                            <span className="hidden sm:inline">Edit</span>
-                          </button>
-                          <button
-                            onClick={() => handleApproveSenderId(item.merchantId, item.churchName)}
-                            disabled={storingCredentials}
-                            className="px-3 py-2 bg-green-600 hover:bg-green-700 disabled:bg-gray-300 text-white text-sm rounded-lg font-medium flex items-center gap-1.5 transition-colors"
-                          >
-                            {storingCredentials ? (
-                              <Loader className="w-4 h-4 animate-spin" />
-                            ) : (
-                              <Check className="w-4 h-4" />
-                            )}
-                            <span>Approve</span>
-                          </button>
-                          <button
-                            onClick={() => handleOpenRejectModal(item.merchantId, item.senderId)}
-                            disabled={rejecting === item.merchantId}
-                            className="px-3 py-2 bg-red-600 hover:bg-red-700 disabled:bg-gray-300 text-white text-sm rounded-lg font-medium flex items-center gap-1.5 transition-colors"
-                          >
-                            {rejecting === item.merchantId ? (
-                              <Loader className="w-4 h-4 animate-spin" />
-                            ) : (
-                              <X className="w-4 h-4" />
-                            )}
-                            <span>Reject</span>
-                          </button>
-                        </div>
-                      )}
                       {item.status === 'approved' && (
-                        <div className="flex items-center justify-end gap-2">
-                          <button
-                            onClick={() => handleReapproveSenderId(item.merchantId, item.churchName)}
-                            title="Update credentials"
-                            className="px-3 py-2 bg-primary-600 hover:bg-primary-700 disabled:bg-gray-300 text-white text-sm rounded-lg font-medium flex items-center gap-1.5 transition-colors"
-                          >
-                            <Edit2 className="w-4 h-4" />
-                            <span className="hidden sm:inline">Update</span>
-                          </button>
-                          <button
-                            onClick={() => handleOpenRevokeModal(item.merchantId, item.senderId)}
-                            disabled={revoking === item.merchantId}
-                            title="Revoke approval"
-                            className="px-3 py-2 bg-red-600 hover:bg-red-700 disabled:bg-gray-300 text-white text-sm rounded-lg font-medium flex items-center gap-1.5 transition-colors"
-                          >
-                            {revoking === item.merchantId ? (
-                              <Loader className="w-4 h-4 animate-spin" />
-                            ) : (
-                              <Trash2 className="w-4 h-4" />
-                            )}
-                            <span className="hidden sm:inline">Revoke</span>
-                          </button>
-                        </div>
+                        <button
+                          onClick={() => handleOpenRevokeModal(item.merchantId, item.senderId)}
+                          disabled={revoking === item.merchantId}
+                          title="Block this church from using the sender ID"
+                          className="px-3 py-2 bg-red-600 hover:bg-red-700 disabled:bg-gray-300 text-white text-sm rounded-lg font-medium inline-flex items-center gap-1.5 transition-colors"
+                        >
+                          {revoking === item.merchantId ? (
+                            <Loader className="w-4 h-4 animate-spin" />
+                          ) : (
+                            <Trash2 className="w-4 h-4" />
+                          )}
+                          <span className="hidden sm:inline">Block</span>
+                        </button>
+                      )}
+                      {item.status === 'revoked' && (
+                        <button
+                          onClick={() => handleUnblock(item.merchantId)}
+                          disabled={unblocking === item.merchantId}
+                          className="px-3 py-2 border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 text-sm rounded-lg font-medium hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors disabled:opacity-50"
+                        >
+                          Unblock
+                        </button>
                       )}
                       {item.status === 'rejected' && (
                         <div className="text-right">
@@ -526,238 +399,6 @@ const AdminSenderIds = () => {
         </div>
       )}
 
-      {/* ✅ NEW: Edit Pending Sender ID Modal */}
-      {showEditModal && (
-        <div className="fixed inset-0 bg-black/50 dark:bg-black/70 flex items-center justify-center z-50 p-4">
-          <div className="bg-white dark:bg-gray-800 rounded-lg shadow-lg max-w-md w-full p-6 space-y-4">
-            {/* Header */}
-            <div className="flex items-center space-x-3">
-              <Edit2 className="w-6 h-6 text-primary-600 dark:text-primary-400" />
-              <h2 className="text-xl font-bold text-gray-900 dark:text-gray-100">
-                Edit Pending Sender ID
-              </h2>
-            </div>
-
-            {/* Info */}
-            <div className="bg-primary-50 dark:bg-primary-900/20 border border-primary-200 dark:border-primary-800 rounded-lg p-3">
-              <p className="text-sm text-primary-800 dark:text-primary-200">
-                <strong>{editData?.churchName}</strong> - Update the sender ID for this pending request
-              </p>
-            </div>
-
-            {/* Form */}
-            <div className="space-y-3">
-              {/* Current Sender ID */}
-              <div>
-                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-                  Current Sender ID
-                </label>
-                <input
-                  type="text"
-                  value={editData?.senderId || ''}
-                  disabled
-                  className="w-full px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-400 cursor-not-allowed"
-                />
-              </div>
-
-              {/* New Sender ID */}
-              <div>
-                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-                  New Sender ID <span className="text-red-600">*</span>
-                </label>
-                <input
-                  type="text"
-                  value={editSenderId}
-                  onChange={(e) => setEditSenderId(e.target.value.toUpperCase())}
-                  placeholder="Enter new sender ID"
-                  maxLength={11}
-                  className="w-full px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-primary-500 focus:border-transparent"
-                />
-                <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
-                  Max 11 characters
-                </p>
-              </div>
-            </div>
-
-            {/* Actions */}
-            <div className="flex items-center space-x-3 pt-4 border-t border-gray-200 dark:border-gray-700">
-              <button
-                onClick={() => setShowEditModal(false)}
-                disabled={updating}
-                className="flex-1 px-4 py-2 border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-700 font-medium transition-colors disabled:opacity-50"
-              >
-                Cancel
-              </button>
-              <button
-                onClick={handleUpdateSenderId}
-                disabled={!editSenderId.trim() || editSenderId === editData?.senderId || updating}
-                className="flex-1 px-4 py-2 bg-primary-600 hover:bg-primary-700 disabled:bg-gray-300 dark:disabled:bg-gray-600 text-white rounded-lg font-medium transition-colors disabled:cursor-not-allowed flex items-center justify-center space-x-2"
-              >
-                {updating ? (
-                  <>
-                    <Loader className="w-4 h-4 animate-spin" />
-                    <span>Updating...</span>
-                  </>
-                ) : (
-                  <>
-                    <Edit2 className="w-4 h-4" />
-                    <span>Update</span>
-                  </>
-                )}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Reject Modal */}
-      {showRejectModal && (
-        <div className="fixed inset-0 bg-black/50 dark:bg-black/70 flex items-center justify-center z-50 p-4">
-          <div className="bg-white dark:bg-gray-800 rounded-lg shadow-lg max-w-md w-full p-6 space-y-4">
-            {/* Header */}
-            <div className="flex items-center space-x-3">
-              <XCircle className="w-6 h-6 text-red-600 dark:text-red-400" />
-              <h2 className="text-xl font-bold text-gray-900 dark:text-gray-100">
-                Reject Sender ID
-              </h2>
-            </div>
-
-            {/* Message */}
-            <div className="space-y-3">
-              <p className="text-gray-700 dark:text-gray-300">
-                Are you sure you want to reject the sender ID <strong className="font-mono">"{rejectData?.senderId}"</strong>?
-              </p>
-
-              {/* Reason Input */}
-              <div>
-                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                  Rejection Reason <span className="text-red-600">*</span>
-                </label>
-                <textarea
-                  value={rejectReason}
-                  onChange={(e) => setRejectReason(e.target.value)}
-                  placeholder="Explain why this sender ID is being rejected..."
-                  rows={3}
-                  className="w-full px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-red-500 focus:border-transparent resize-none"
-                />
-                <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
-                  {rejectReason.length}/500 characters
-                </p>
-              </div>
-            </div>
-
-            {/* Actions */}
-            <div className="flex items-center space-x-3 pt-4 border-t border-gray-200 dark:border-gray-700">
-              <button
-                onClick={() => setShowRejectModal(false)}
-                disabled={rejecting !== null}
-                className="flex-1 px-4 py-2 border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-700 font-medium transition-colors disabled:opacity-50"
-              >
-                Cancel
-              </button>
-              <button
-                onClick={handleRejectSenderId}
-                disabled={!rejectReason.trim() || rejecting !== null}
-                className="flex-1 px-4 py-2 bg-red-600 hover:bg-red-700 disabled:bg-gray-300 dark:disabled:bg-gray-600 text-white rounded-lg font-medium transition-colors disabled:cursor-not-allowed flex items-center justify-center space-x-2"
-              >
-                {rejecting !== null ? (
-                  <>
-                    <Loader className="w-4 h-4 animate-spin" />
-                    <span>Rejecting...</span>
-                  </>
-                ) : (
-                  <>
-                    <X className="w-4 h-4" />
-                    <span>Confirm Rejection</span>
-                  </>
-                )}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* ✅ NEW: Credentials Modal */}
-      {showCredentialsModal && (
-        <div className="fixed inset-0 bg-black/50 dark:bg-black/70 flex items-center justify-center z-50 p-4">
-          <div className="bg-white dark:bg-gray-800 rounded-lg shadow-lg max-w-md w-full p-6 space-y-4">
-            {/* Header */}
-            <div className="flex items-center space-x-3">
-              <CheckCircle className="w-6 h-6 text-green-600 dark:text-green-400" />
-              <h2 className="text-xl font-bold text-gray-900 dark:text-gray-100">
-                Store Hubtel Credentials
-              </h2>
-            </div>
-
-            {/* Info */}
-            <div className="bg-primary-50 dark:bg-primary-900/20 border border-primary-200 dark:border-primary-800 rounded-lg p-3">
-              <p className="text-sm text-primary-800 dark:text-primary-200">
-                <strong>{credentialsData?.churchName}</strong> has their own Hubtel account. Please enter their credentials below.
-              </p>
-            </div>
-
-            {/* Form */}
-            <div className="space-y-3">
-              {/* Client ID */}
-              <div>
-                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-                  Client ID <span className="text-red-600">*</span>
-                </label>
-                <input
-                  type="text"
-                  value={clientId}
-                  onChange={(e) => setClientId(e.target.value)}
-                  placeholder="Enter Hubtel Client ID"
-                  className="w-full px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-green-500 focus:border-transparent"
-                />
-              </div>
-
-              {/* Client Secret */}
-              <div>
-                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-                  Client Secret <span className="text-red-600">*</span>
-                </label>
-                <input
-                  type="password"
-                  value={clientSecret}
-                  onChange={(e) => setClientSecret(e.target.value)}
-                  placeholder="Enter Hubtel Client Secret"
-                  className="w-full px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-green-500 focus:border-transparent"
-                />
-              </div>
-            </div>
-
-            {/* Actions */}
-            <div className="flex items-center space-x-3 pt-4 border-t border-gray-200 dark:border-gray-700">
-              <button
-                onClick={() => setShowCredentialsModal(false)}
-                disabled={storingCredentials}
-                className="flex-1 px-4 py-2 border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-700 font-medium transition-colors disabled:opacity-50"
-              >
-                Cancel
-              </button>
-              <button
-                onClick={handleStoreCredentials}
-                disabled={!clientId.trim() || !clientSecret.trim() || storingCredentials}
-                className="flex-1 px-4 py-2 bg-green-600 hover:bg-green-700 disabled:bg-gray-300 dark:disabled:bg-gray-600 text-white rounded-lg font-medium transition-colors disabled:cursor-not-allowed flex items-center justify-center space-x-2"
-              >
-                {storingCredentials ? (
-                  <>
-                    <Loader className="w-4 h-4 animate-spin" />
-                    <span>Processing...</span>
-                  </>
-                ) : (
-                  <>
-                    <Check className="w-4 h-4" />
-                    <span>Approve & Store</span>
-                  </>
-                )}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
       {/* ✅ NEW: Revoke Modal */}
       {showRevokeModal && (
         <div className="fixed inset-0 bg-black/50 dark:bg-black/70 flex items-center justify-center z-50 p-4">
@@ -766,24 +407,24 @@ const AdminSenderIds = () => {
             <div className="flex items-center space-x-3">
               <Trash2 className="w-6 h-6 text-red-600 dark:text-red-400" />
               <h2 className="text-xl font-bold text-gray-900 dark:text-gray-100">
-                Revoke Sender ID
+                Block Sender ID
               </h2>
             </div>
 
             {/* Message */}
             <div className="space-y-3">
               <p className="text-gray-700 dark:text-gray-300">
-                Are you sure you want to revoke the sender ID <strong className="font-mono">"{revokeData?.senderId}"</strong>? This will disable SMS sending for this sender ID.
+                Are you sure you want to block the sender ID <strong className="font-mono">"{revokeData?.senderId}"</strong>? The church will send with the platform sender ID instead. FlockText is not changed.
               </p>
 
               <div>
                 <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                  Revocation Reason <span className="text-red-600">*</span>
+                  Reason <span className="text-red-600">*</span>
                 </label>
                 <textarea
                   value={revokeReason}
                   onChange={(e) => setRevokeReason(e.target.value)}
-                  placeholder="Explain why this sender ID is being revoked..."
+                  placeholder="Explain why this sender ID is being blocked..."
                   rows={3}
                   className="w-full px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-red-500 focus:border-transparent resize-none"
                 />
@@ -810,12 +451,12 @@ const AdminSenderIds = () => {
                 {revoking !== null ? (
                   <>
                     <Loader className="w-4 h-4 animate-spin" />
-                    <span>Revoking...</span>
+                    <span>Blocking...</span>
                   </>
                 ) : (
                   <>
                     <Trash2 className="w-4 h-4" />
-                    <span>Confirm Revocation</span>
+                    <span>Confirm Block</span>
                   </>
                 )}
               </button>
