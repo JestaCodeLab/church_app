@@ -10,7 +10,7 @@ import Loader from '../../../components/ui/Loader';
 interface SenderIdStatus {
   hasCustomSenderId: boolean;
   customSenderId: string | null;
-  status: 'none' | 'pending' | 'approved' | 'rejected';
+  status: 'none' | 'pending' | 'approved' | 'rejected' | 'revoked';
   effectiveSenderId: string;
   platformSenderId: string;
   registeredAt: string | null;
@@ -87,7 +87,9 @@ const SMSSettings = () => {
       setShowCancelModal(false);
       await fetchSenderIdStatus();
     } catch (error: any) {
-      showToast.error('Failed to cancel request');
+      showToast.error(error.response?.data?.message || 'Failed to cancel request');
+      setShowCancelModal(false);
+      await fetchSenderIdStatus();
     } finally {
       setSubmitting(false);
     }
@@ -97,6 +99,7 @@ const SMSSettings = () => {
     switch(stat) {
       case 'approved': return <CheckCircle className="w-12 h-12 text-green-500" />;
       case 'pending': return <Clock className="w-12 h-12 text-yellow-500" />;
+      case 'revoked':
       case 'rejected': return <XCircle className="w-12 h-12 text-red-500" />;
       default: return <AlertCircle className="w-12 h-12 text-primary-600" />;
     }
@@ -106,6 +109,7 @@ const SMSSettings = () => {
     switch(stat) {
       case 'approved': return 'from-green-50 to-green-100/50 dark:from-green-900/20 dark:to-green-800/10 border-green-200 dark:border-green-800';
       case 'pending': return 'from-yellow-50 to-yellow-100/50 dark:from-yellow-900/20 dark:to-yellow-800/10 border-yellow-200 dark:border-yellow-800';
+      case 'revoked':
       case 'rejected': return 'from-red-50 to-red-100/50 dark:from-red-900/20 dark:to-red-800/10 border-red-200 dark:border-red-800';
       default: return 'from-primary-50 to-primary-100/50 dark:from-primary-900/20 dark:to-primary-800/10 border-primary-200 dark:border-primary-800';
     }
@@ -160,6 +164,9 @@ const SMSSettings = () => {
             {status?.status === 'rejected' && (
               <p className="text-xs text-red-700 dark:text-red-300">Request rejected — try another ID</p>
             )}
+            {status?.status === 'revoked' && (
+              <p className="text-xs text-red-700 dark:text-red-300">Blocked — try another ID</p>
+            )}
           </div>
 
           {/* Desktop layout */}
@@ -198,6 +205,9 @@ const SMSSettings = () => {
               )}
               {status?.status === 'rejected' && (
                 <p className="text-sm text-red-700 dark:text-red-300">Request was rejected. Try a different sender ID.</p>
+              )}
+              {status?.status === 'revoked' && (
+                <p className="text-sm text-red-700 dark:text-red-300">This sender ID has been blocked. Try a different one or contact support.</p>
               )}
             </div>
           </div>
@@ -415,19 +425,19 @@ const SMSSettings = () => {
         
 
         {/* Status: Rejected */}
-        {status?.status === 'rejected' && (
+        {(status?.status === 'rejected' || status?.status === 'revoked') && (
           <div className="space-y-6">
             <div className="bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 overflow-hidden shadow-sm">
               <div className="px-4 py-4 sm:px-6 sm:py-5 border-b border-gray-200 dark:border-gray-700 bg-red-50 dark:bg-red-900/20">
                 <h3 className="font-semibold text-red-900 dark:text-red-100 flex items-center gap-2">
                   <XCircle className="w-5 h-5" />
-                  Sender ID Rejected
+                  {status.status === 'revoked' ? 'Sender ID Blocked' : 'Sender ID Rejected'}
                 </h3>
               </div>
               <div className="p-4 sm:p-6 space-y-4">
                 <div className="bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-lg p-4">
                   <p className="text-red-900 dark:text-red-100">
-                    The sender ID <span className="font-mono font-bold">"{status.customSenderId}"</span> could not be approved.
+                    The sender ID <span className="font-mono font-bold">"{status.customSenderId}"</span> {status.status === 'revoked' ? 'has been blocked.' : 'could not be approved.'}
                   </p>
                   {status.rejectionReason && (
                     <div className="mt-3 p-3 bg-red-100 dark:bg-red-900/40 rounded border border-red-300 dark:border-red-700">
