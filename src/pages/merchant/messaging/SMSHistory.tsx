@@ -10,7 +10,7 @@ import Loader from '../../../components/ui/Loader';
 
 interface Recipient {
   phoneNumber: string;
-  status: 'pending' | 'submitted' | 'sent' | 'delivered' | 'failed';
+  status: 'pending' | 'queued' | 'submitted' | 'sent' | 'delivered' | 'failed';
   deliveredAt?: string;
   sentAt?: string;
   failureReason?: string;
@@ -241,6 +241,7 @@ const SMSHistory = () => {
       sent: { icon: Clock, color: 'text-primary-600 bg-primary-100', label: 'Sent' },
       failed: { icon: XCircle, color: 'text-red-600 bg-red-100', label: 'Failed' },
       pending: { icon: Clock, color: 'text-gray-600 bg-gray-100', label: 'Pending' },
+      queued: { icon: Clock, color: 'text-gray-600 bg-gray-100', label: 'Queued' },
       partial: { icon: AlertCircle, color: 'text-orange-600 bg-orange-100', label: 'Partial' },
     };
 
