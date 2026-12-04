@@ -2,25 +2,22 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import api from '../../../services/api';
 import { useBranch } from '../../../context/BranchContext';
-import { usePaystackSMS } from '../../../hooks/usePaystackSMS';
 import { checkFeatureAccess } from '../../../utils/featureAccess';
 import { 
-  CreditCard, 
-  TrendingUp, 
   Package, 
   CheckCircle, 
   XCircle,
   Clock,
   RefreshCw,
-  Sparkles,
-  Zap,
-  Award,
-  Wallet,
-  X,
-  Loader
+  ShieldCheck,
+  AlertTriangle,
+  Loader2
 } from 'lucide-react';
 import { showToast } from '../../../utils/toasts';
 import FeatureGate from '../../../components/access/FeatureGate';
+import Loader from '../../../components/ui/Loader';
+
+const LOW_BALANCE = 50;
 
 interface Credits {
   balance: number;
@@ -42,12 +39,19 @@ interface CreditPackage {
   credits: number;
   price: number;
   currency: string;
-  pricePerSMS: string;
-  discount: number;
-  discountedPrice: number;
-  description?: string;
-  features?: string[];
+  pricePerSMS: number;
+  badge: string | null;
   isPrimary: boolean;
+  features: string[];
+}
+
+interface HistoryPagination {
+  page: number;
+  limit: number;
+  totalItems: number;
+  totalPages: number;
+  hasNextPage: boolean;
+  hasPrevPage: boolean;
 }
 
 interface Purchase {
@@ -78,25 +82,22 @@ const MessagingCredits: React.FC = () => {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const { selectedBranch } = useBranch();
-  const { initializePayment } = usePaystackSMS();
   const [credits, setCredits] = useState<Credits | null>(null);
   const [packages, setPackages] = useState<CreditPackage[]>([]);
   const [purchases, setPurchases] = useState<Purchase[]>([]);
+  const [historyPagination, setHistoryPagination] = useState<HistoryPagination | null>(null);
+  const [historyPage, setHistoryPage] = useState(1);
+  const [historyLoading, setHistoryLoading] = useState(false);
   const [loading, setLoading] = useState(true);
   const [purchasing, setPurchasing] = useState(false);
   const [selectedPackage, setSelectedPackage] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<'buy' | 'history'>('buy');
   const [hasSMSAccess, setHasSMSAccess] = useState<boolean | null>(null);
-  const [walletBalance, setWalletBalance] = useState<number>(0);
-  const [showPaymentMethodModal, setShowPaymentMethodModal] = useState(false);
-  const [pendingPackage, setPendingPackage] = useState<CreditPackage | null>(null);
-  const [processingPaymentMethod, setProcessingPaymentMethod] = useState<'wallet' | 'paystack' | null>(null);
-
   useEffect(() => {
     checkSMSAccess();
     fetchData();
 
-    // Check for payment verification (fallback for redirect method)
+    // Verify payment after returning from FlockText's hosted checkout redirect
     const reference = searchParams.get('reference');
     if (reference) {
       verifyPayment(reference);
@@ -113,22 +114,33 @@ const MessagingCredits: React.FC = () => {
   const fetchData = async () => {
     try {
       setLoading(true);
-      const [creditsRes, packagesRes, purchasesRes, walletRes] = await Promise.all([
+      const [creditsRes, packagesRes] = await Promise.all([
         api.get('/sms/credits'),
-        api.get('/sms/credit-packages'),
-        api.get('/sms/purchase-history?limit=10'),
-        api.get('/wallet/balance')
+        api.get('/sms/credit-packages')
       ]);
 
       setCredits(creditsRes.data.data.credits);
       setPackages(packagesRes.data.data.packages);
-      setPurchases(purchasesRes.data.data.purchases);
-      setWalletBalance(walletRes.data.data.availableBalance || 0);
+      await fetchHistory(1);
     } catch (error: any) {
-      showToast.error('Failed to load credits data');
+      showToast.error('Failed to load SMS credits');
       console.error(error);
     } finally {
       setLoading(false);
+    }
+  };
+
+  const fetchHistory = async (page: number) => {
+    try {
+      setHistoryLoading(true);
+      const res = await api.get(`/sms/purchase-history?limit=10&page=${page}`);
+      setPurchases(res.data.data.purchases);
+      setHistoryPagination(res.data.data.pagination);
+      setHistoryPage(page);
+    } catch (error: any) {
+      showToast.error('Failed to load purchase history');
+    } finally {
+      setHistoryLoading(false);
     }
   };
 
@@ -147,145 +159,56 @@ const MessagingCredits: React.FC = () => {
     }
   };
 
-const handlePurchase = async (pkg: CreditPackage) => {
-    setPendingPackage(pkg);
-    setShowPaymentMethodModal(true);
-  };
-
-  const handlePaymentMethodSelect = async (method: 'wallet' | 'paystack') => {
-    if (!pendingPackage) return;
-
-    setProcessingPaymentMethod(method);
+  const handlePurchase = async (pkg: CreditPackage) => {
     setPurchasing(true);
-    setSelectedPackage(pendingPackage.slug);
-
-    try {
-      if (method === 'wallet') {
-        await handleWalletPurchase(pendingPackage);
-      } else {
-        await handlePaystackPurchase(pendingPackage);
-      }
-    } finally {
-      setProcessingPaymentMethod(null);
-      setShowPaymentMethodModal(false);
-    }
-  };
-
-  const handleWalletPurchase = async (pkg: CreditPackage) => {
-    try {
-      const response = await api.post('/wallet/purchase-sms-credits', {
-        packageId: pkg?.id || pkg?._id,
-        credits: pkg.credits,
-        amount: pkg.price
-      });
-
-      if (response.data.success) {
-        showToast.success(response.data.message);
-        await fetchData();
-      }
-    } catch (error: any) {
-      const errorMsg = error.response?.data?.message || 'Failed to purchase with wallet';
-      showToast.error(errorMsg);
-    } finally {
-      setPurchasing(false);
-      setSelectedPackage(null);
-      setPendingPackage(null);
-    }
+    setSelectedPackage(pkg.slug);
+    await handlePaystackPurchase(pkg);
   };
 
   const handlePaystackPurchase = async (pkg: CreditPackage) => {
     try {
-      // Initialize purchase on backend
+      // Initialize purchase on backend — payment is routed through
+      // FlockText's own hosted checkout, not our own Paystack account.
       const response = await api.post('/sms/purchase-credits', {
         packageId: pkg?.id || pkg?._id,
         paymentMethod: 'paystack'
       });
 
-      if (response.data.success) {
-        const { reference, amount, email } = response.data.data;
-        
-        // ✅ Use SMS-specific PayStack hook
-        initializePayment({
-          reference, // ✅ Pass pre-generated reference
-          email,
-          amount,
-          metadata: {
-            purchaseType: 'sms_credits', // ✅ Explicitly mark type
-            packageName: pkg.name,
-            credits: pkg.credits,
-            custom_fields: [
-              {
-                display_name: "Package",
-                variable_name: "package_name",
-                value: pkg.name
-              },
-              {
-                display_name: "Credits",
-                variable_name: "credits",
-                value: pkg.credits.toString()
-              },
-              {
-                display_name: "Type",
-                variable_name: "purchase_type",
-                value: "sms_credits"
-              }
-            ]
-          },
-          onSuccess: (paymentReference) => {
-            // ✅ Now verify SMS purchase (not subscription)
-            handlePaymentSuccess(paymentReference);
-          },
-          onClose: () => {
-            showToast.error('Payment cancelled');
-            setPurchasing(false);
-            setSelectedPackage(null);
-          }
-        });
-      } else {
+      if (!response.data.success) {
         showToast.error('Failed to initiate payment');
         setPurchasing(false);
         setSelectedPackage(null);
+        return;
       }
+
+      const { mode, authorizationUrl } = response.data.data;
+
+      if (mode === 'stub') {
+        // Local/dev — FlockText applied credits immediately, no checkout needed
+        showToast.success(response.data.message);
+        await fetchData();
+        setPurchasing(false);
+        setSelectedPackage(null);
+        return;
+      }
+
+      if (!authorizationUrl) {
+        showToast.error('Failed to get payment checkout link');
+        setPurchasing(false);
+        setSelectedPackage(null);
+        return;
+      }
+
+      // Redirect the browser to FlockText's hosted Paystack checkout.
+      // On completion, Paystack redirects back to our callbackUrl with
+      // ?reference=..., which the page's useEffect picks up and verifies.
+      window.location.href = authorizationUrl;
     } catch (error: any) {
       const errorMsg = error.response?.data?.message || 'Failed to initiate purchase';
       showToast.error(errorMsg);
       setPurchasing(false);
       setSelectedPackage(null);
     }
-  };
-
-  const handlePaymentSuccess = async (reference: string) => {
-    try {
-      showToast.loading('Verifying payment...');
-
-      // ✅ This ONLY adds SMS credits, doesn't touch subscription
-      const response = await api.get(`/sms/verify-purchase/${reference}`);
-
-      if (response.data.success) {
-        showToast.success(response.data.message);
-
-        // Refresh data
-        await fetchData();
-
-        // Reset state
-        setPurchasing(false);
-        setSelectedPackage(null);
-      }
-    } catch (error: any) {
-      showToast.error('Payment verification failed');
-      setPurchasing(false);
-      setSelectedPackage(null);
-    }
-  };
-
-  const getPackageGradient = (index: number) => {
-    const gradients = [
-      'from-blue-500 to-blue-600',
-      'from-purple-500 to-purple-600',
-      'from-orange-500 to-orange-600',
-      'from-green-500 to-green-600'
-    ];
-    return gradients[index % gradients.length];
   };
 
   const getStatusBadge = (status: string) => {
@@ -322,582 +245,267 @@ const handlePurchase = async (pkg: CreditPackage) => {
   };
 
   if (loading) {
-    return (
-      <div className="flex items-center justify-center min-h-screen">
-        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary-600"></div>
-      </div>
-    );
+    return <Loader variant="skeleton-cards" count={3} />;
   }
+
+  const branchName = (selectedBranch as any)?.name;
+  const balance = credits?.balance ?? 0;
+  const isLow = balance < LOW_BALANCE;
+  const usedPercent = credits && credits.totalAdded > 0
+    ? Math.min(100, Math.round((credits.totalUsed / credits.totalAdded) * 100))
+    : 0;
+  // Savings are shown against the most expensive per-SMS rate on offer
+  const highestRate = Math.max(0, ...packages.map((pkg) => pkg.pricePerSMS));
+
+  const formatDate = (value: string) =>
+    new Date(value).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+  const formatTime = (value: string) =>
+    new Date(value).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
+  const buyerName = (purchase: Purchase) =>
+    `${purchase.purchasedBy?.firstName || ''} ${purchase.purchasedBy?.lastName || ''}`.trim() || '—';
 
   return (
     <FeatureGate feature="smsCredits" showUpgrade={!hasSMSAccess}>
-      <div className="p-4 sm:p-6 space-y-4 sm:space-y-6">
-      {/* Header */}
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-bold text-gray-900 dark:text-white">
-            SMS Credits
-            {selectedBranch && (
-              <span className="ml-2 text-sm font-medium text-primary-600 dark:text-primary-400 bg-primary-50 dark:bg-primary-900/20 px-2.5 py-1 rounded-full">
-                {(selectedBranch as any).name}
-              </span>
-            )}
-          </h1>
-          <p className="text-gray-600 dark:text-gray-400 mt-1">
-            Purchase and manage messaging credits for this branch
-          </p>
-        </div>
-        <div className="flex items-center space-x-2">
+      <div className="space-y-6">
+        {/* Header */}
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <h1 className="text-2xl font-bold text-gray-900 dark:text-white">SMS Credits</h1>
+            <p className="text-gray-600 dark:text-gray-400 mt-1">
+              Buy and track SMS credits{branchName ? ` for ${branchName}` : ' for this branch'}
+            </p>
+          </div>
           <button
             onClick={() => fetchData()}
-            className="p-2 text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white transition-colors rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700"
-            title="Refresh data"
+            className="p-2.5 rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-600 dark:text-gray-300 hover:text-primary-600 transition-colors"
+            title="Refresh"
+            aria-label="Refresh"
           >
-            <RefreshCw className="w-5 h-5" />
+            <RefreshCw className="w-4 h-4" />
           </button>
         </div>
-      </div>
 
-      {/* Balance Cards */}
-      {credits && (
-        <div className="grid grid-cols-2 md:grid-cols-3 gap-3 sm:gap-6">
-          {/* Total Balance */}
-          <div className="col-span-2 md:col-span-1 bg-gradient-to-br from-blue-600 to-blue-700 rounded-xl shadow-lg p-4 sm:p-6 text-white">
-            <div className="flex items-center justify-between mb-4">
-              <div className="w-9 h-9 sm:w-12 sm:h-12 bg-white/20 backdrop-blur-sm rounded-lg flex items-center justify-center flex-shrink-0">
-                <CreditCard className="w-5 h-5 sm:w-6 sm:h-6" />
+        {/* Balance */}
+        {credits && (
+          <section className="rounded-2xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 overflow-hidden">
+            <div className="grid lg:grid-cols-5">
+              <div className="lg:col-span-2 bg-primary-600 text-white p-5 sm:p-6">
+                <p className="text-sm text-primary-100">Available balance</p>
+                <p className="mt-1 text-4xl sm:text-5xl font-bold tabular-nums">{balance.toLocaleString()}</p>
+                <p className="text-sm text-primary-100 mt-1">SMS credits</p>
+                {isLow && (
+                  <p className="mt-4 inline-flex items-center gap-2 rounded-lg bg-amber-400 text-amber-950 px-3 py-1.5 text-xs font-semibold">
+                    <AlertTriangle className="w-4 h-4" />
+                    {balance === 0 ? 'No credits left' : 'Running low'}
+                  </p>
+                )}
               </div>
-              <div className="text-right">
-                <p className="text-sm text-primary-100">Total Balance</p>
-                <p className="text-2xl sm:text-3xl font-bold">{credits.balance.toLocaleString()}</p>
-                <p className="text-xs text-primary-100 mt-1">SMS Credits</p>
-              </div>
-            </div>
-            <div className="pt-4 border-t border-blue-500/30">
-              <div className="flex justify-between text-sm">
-                <span className="text-primary-100">Plan Credits:</span>
-                <span className="font-medium">{credits.planCredits.toLocaleString()}</span>
-              </div>
-              <div className="flex justify-between text-sm mt-1">
-                <span className="text-primary-100">Purchased:</span>
-                <span className="font-medium">{credits.purchasedCredits.toLocaleString()}</span>
-              </div>
-            </div>
-          </div>
 
-          {/* Total Added */}
-          <div className="bg-white dark:bg-gray-800 rounded-xl shadow-lg p-4 sm:p-6">
-            <div className="flex items-center justify-between mb-4">
-              <div className="w-9 h-9 sm:w-12 sm:h-12 bg-green-100 dark:bg-green-900/20 rounded-lg flex items-center justify-center flex-shrink-0">
-                <TrendingUp className="w-5 h-5 sm:w-6 sm:h-6 text-green-600 dark:text-green-400" />
-              </div>
-              <div className="text-right">
-                <p className="text-xs sm:text-sm text-gray-600 dark:text-gray-400">Total Added</p>
-                <p className="text-2xl sm:text-3xl font-bold text-gray-900 dark:text-white">
-                  {credits.totalAdded.toLocaleString()}
+              <div className="lg:col-span-3 p-5 sm:p-6 flex flex-col justify-center gap-5">
+                <div>
+                  <div className="flex justify-between text-sm mb-2">
+                    <span className="text-gray-600 dark:text-gray-400">
+                      {credits.totalUsed.toLocaleString()} used of {credits.totalAdded.toLocaleString()} added
+                    </span>
+                    <span className="font-semibold text-gray-900 dark:text-white tabular-nums">{usedPercent}%</span>
+                  </div>
+                  <div className="h-2 rounded-full bg-gray-100 dark:bg-gray-700 overflow-hidden">
+                    <div className="h-full rounded-full bg-primary-500" style={{ width: `${usedPercent}%` }} />
+                  </div>
+                </div>
+                <dl className="grid grid-cols-2 gap-4">
+                  <div>
+                    <dt className="text-xs text-gray-500 dark:text-gray-400">From your plan</dt>
+                    <dd className="text-xl font-bold text-gray-900 dark:text-white tabular-nums">{credits.planCredits.toLocaleString()}</dd>
+                  </div>
+                  <div>
+                    <dt className="text-xs text-gray-500 dark:text-gray-400">Purchased</dt>
+                    <dd className="text-xl font-bold text-gray-900 dark:text-white tabular-nums">{credits.purchasedCredits.toLocaleString()}</dd>
+                  </div>
+                </dl>
+                <p className="text-xs text-gray-500 dark:text-gray-400">
+                  1 credit sends one SMS of up to 160 characters to one person. Longer messages use more.
                 </p>
-                <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">All time</p>
               </div>
             </div>
-          </div>
+          </section>
+        )}
 
-          {/* Total Used */}
-          <div className="bg-white dark:bg-gray-800 rounded-xl shadow-lg p-4 sm:p-6">
-            <div className="flex items-center justify-between mb-4">
-              <div className="w-9 h-9 sm:w-12 sm:h-12 bg-purple-100 dark:bg-purple-900/20 rounded-lg flex items-center justify-center flex-shrink-0">
-                <Package className="w-5 h-5 sm:w-6 sm:h-6 text-primary-600 dark:text-primary-400" />
-              </div>
-              <div className="text-right">
-                <p className="text-xs sm:text-sm text-gray-600 dark:text-gray-400">Total Used</p>
-                <p className="text-2xl sm:text-3xl font-bold text-gray-900 dark:text-white">
-                  {credits.totalUsed.toLocaleString()}
-                </p>
-                <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">All time</p>
-              </div>
-            </div>
-          </div>
+        {/* Tabs */}
+        <div className="inline-flex w-full sm:w-auto rounded-xl bg-gray-200/70 dark:bg-gray-800 p-1">
+          {([['buy', 'Buy SMS Credits'], ['history', 'Purchase History']] as const).map(([tab, label]) => (
+            <button
+              key={tab}
+              onClick={() => setActiveTab(tab)}
+              className={`flex-1 sm:flex-none px-4 py-2 rounded-lg text-sm font-medium transition-colors ${
+                activeTab === tab
+                  ? 'bg-white dark:bg-gray-700 text-gray-900 dark:text-white shadow-sm'
+                  : 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white'
+              }`}
+            >
+              {label}
+            </button>
+          ))}
         </div>
-      )}
 
-      {/* Tabs */}
-      <div className="border-b border-gray-200 dark:border-gray-700">
-        <nav className="flex space-x-8">
-          <button
-            onClick={() => setActiveTab('buy')}
-            className={`py-4 px-1 border-b-2 font-medium text-sm transition-colors ${
-              activeTab === 'buy'
-                ? 'border-blue-500 text-primary-600 dark:text-primary-400'
-                : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300 dark:text-gray-400'
-            }`}
-          >
-            Buy Credits
-          </button>
-          <button
-            onClick={() => setActiveTab('history')}
-            className={`py-4 px-1 border-b-2 font-medium text-sm transition-colors ${
-              activeTab === 'history'
-                ? 'border-blue-500 text-primary-600 dark:text-primary-400'
-                : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300 dark:text-gray-400'
-            }`}
-          >
-            Purchase History
-          </button>
-        </nav>
-      </div>
-
-      {/* Tab Content */}
-      {activeTab === 'buy' ? (
-        <>
-          {/* Credit Packages - 3 Column Grid */}
-          <div>
-            <h2 className="text-xl font-bold text-gray-900 dark:text-white mb-6">
-              Choose Your Package
-            </h2>
-            
+        {activeTab === 'buy' ? (
+          <section className="space-y-4">
             {packages.length === 0 ? (
-              <div className="bg-white dark:bg-gray-800 rounded-lg shadow p-12 text-center">
-                <Package className="w-16 h-16 text-gray-400 mx-auto mb-4" />
-                <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-2">
-                  No packages available
-                </h3>
-                <p className="text-gray-600 dark:text-gray-400">
-                  Contact support to set up SMS credit packages
-                </p>
+              <div className="rounded-2xl border border-dashed border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 p-10 text-center">
+                <Package className="w-10 h-10 text-gray-400 mx-auto mb-3" />
+                <h3 className="font-semibold text-gray-900 dark:text-white">No packages available</h3>
+                <p className="text-sm text-gray-600 dark:text-gray-400 mt-1">Try refreshing, or contact support.</p>
               </div>
             ) : (
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6">
-                {packages.map((pkg, index) => (
-                  <div
-                    key={pkg._id}
-                    className={`relative bg-white dark:bg-gray-800 rounded-xl shadow-lg overflow-hidden hover:shadow-2xl transition-all duration-300 ${
-                      pkg.isPrimary ? 'ring-2 ring-blue-500 sm:scale-105' : ''
-                    }`}
-                  >
-                    {/* Header with Gradient */}
-                    <div className={`bg-gradient-to-r ${getPackageGradient(index)} p-4 sm:p-6 text-white`}>
-                      {/* Badges Row */}
-                      <div className="flex items-center justify-between mb-4">
-                        {pkg.isPrimary && (
-                          <div className="inline-flex items-center px-3 py-1 bg-white/20 backdrop-blur-sm rounded-full text-xs font-medium">
-                            <Award className="w-3 h-3 mr-1" />
-                            RECOMMENDED
-                          </div>
-                        )}
-                        {pkg.discount > 0 && (
-                          <div className="inline-flex items-center px-3 py-1 bg-white/20 backdrop-blur-sm rounded-full text-xs font-medium ml-auto">
-                            <Sparkles className="w-3 h-3 mr-1" />
-                            SAVE {pkg.discount}%
-                          </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+                {packages.map((pkg) => {
+                  const isProcessing = purchasing && selectedPackage === pkg.slug;
+                  const saving = highestRate > 0 ? Math.round((1 - pkg.pricePerSMS / highestRate) * 100) : 0;
+                  return (
+                    <div
+                      key={pkg._id}
+                      className={`relative flex flex-col rounded-2xl bg-white dark:bg-gray-800 p-5 border transition-shadow hover:shadow-md ${
+                        pkg.isPrimary
+                          ? 'border-primary-500 ring-1 ring-primary-500'
+                          : 'border-gray-200 dark:border-gray-700'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <p className="text-sm font-semibold text-gray-600 dark:text-gray-300 truncate">{pkg.name}</p>
+                        {pkg.badge && (
+                          <span className="whitespace-nowrap rounded-full bg-primary-50 dark:bg-primary-900/40 text-primary-700 dark:text-primary-300 px-2 py-0.5 text-xs font-semibold">
+                            {pkg.badge}
+                          </span>
                         )}
                       </div>
-
-                      {/* Package Name */}
-                      <h3 className="text-xl sm:text-2xl font-bold mb-2">{pkg.name}</h3>
-
-                      {/* Credits */}
-                      <div className="flex items-baseline">
-                        <span className="text-3xl sm:text-4xl font-bold">{pkg.credits.toLocaleString()}</span>
-                        <span className="ml-2 text-lg opacity-90">credits</span>
-                      </div>
-                    </div>
-
-                    {/* Body */}
-                    <div className="p-4 sm:p-6">
-                      {/* Price Section */}
-                      <div className="mb-4 pb-4 sm:mb-6 sm:pb-6 border-b border-gray-200 dark:border-gray-700">
-                        <div className="flex items-end justify-between">
-                          <div>
-                            <p className="text-sm text-gray-600 dark:text-gray-400 mb-1">Total Price</p>
-                            <div className="flex items-baseline">
-                              <span className="text-3xl font-bold text-gray-900 dark:text-white">
-                                {pkg.currency} {pkg.price.toLocaleString()}
-                              </span>
-                            </div>
-                          </div>
-                          {/* <div className="text-right">
-                            <p className="text-xs text-gray-600 dark:text-gray-400">Price per SMS</p>
-                            <p className="text-lg font-semibold text-gray-900 dark:text-white">
-                              {pkg.currency} {pkg.pricePerSMS}
-                            </p>
-                          </div> */}
-                        </div>
-                      </div>
-
-                      {/* Description */}
-                      {pkg.description && (
-                        <p className="text-sm text-gray-600 dark:text-gray-400 mb-6">
-                          {pkg.description}
+                      <p className="mt-3 text-3xl font-bold text-gray-900 dark:text-white tabular-nums">
+                        {pkg.credits.toLocaleString()}
+                      </p>
+                      <p className="text-xs text-gray-500 dark:text-gray-400">SMS credits</p>
+                      <div className="mt-4 flex items-baseline justify-between">
+                        <p className="text-lg font-bold text-gray-900 dark:text-white">
+                          {pkg.currency} {pkg.price.toLocaleString()}
                         </p>
-                      )}
-
-                      {/* Features */}
-                      {pkg.features && pkg.features.length > 0 && (
-                        <ul className="space-y-3 mb-6">
-                          {pkg.features.map((feature, idx) => (
-                            <li key={idx} className="flex items-start text-sm text-gray-700 dark:text-gray-300">
-                              <CheckCircle className="w-5 h-5 text-green-500 mr-3 mt-0.5 flex-shrink-0" />
-                              <span>{feature}</span>
-                            </li>
-                          ))}
-                        </ul>
-                      )}
-
-                      {/* Buy Button */}
+                        {saving > 0 && (
+                          <span className="text-xs font-semibold text-green-600 dark:text-green-400">Save {saving}%</span>
+                        )}
+                      </div>
+                      <p className="text-xs text-gray-500 dark:text-gray-400">
+                        {pkg.currency} {pkg.pricePerSMS.toFixed(3)} per credit
+                      </p>
                       <button
                         onClick={() => handlePurchase(pkg)}
-                        disabled={purchasing && selectedPackage === pkg.slug}
-                        className={`w-full py-3 px-4 rounded-lg font-semibold transition-all duration-200 ${
+                        disabled={purchasing}
+                        className={`mt-5 w-full py-2.5 rounded-lg text-sm font-semibold transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 ${
                           pkg.isPrimary
-                            ? 'bg-gradient-to-r from-blue-600 to-blue-700 hover:from-blue-700 hover:to-blue-800 text-white shadow-lg shadow-blue-500/50'
-                            : 'bg-gray-900 hover:bg-gray-800 text-white dark:bg-gray-700 dark:hover:bg-gray-600'
-                        } ${
-                          purchasing && selectedPackage === pkg.slug
-                            ? 'opacity-50 cursor-not-allowed'
-                            : 'hover:scale-105'
+                            ? 'bg-primary-600 hover:bg-primary-700 text-white'
+                            : 'border border-primary-600 text-primary-600 dark:text-primary-300 hover:bg-primary-50 dark:hover:bg-primary-900/30'
                         }`}
                       >
-                        {purchasing && selectedPackage === pkg.slug ? (
-                          <span className="flex items-center justify-center">
-                            <RefreshCw className="animate-spin -ml-1 mr-3 h-5 w-5" />
-                            Processing...
-                          </span>
-                        ) : (
-                          <span className="flex items-center justify-center">
-                            <Zap className="w-5 h-5 mr-2" />
-                            Buy Now
-                          </span>
-                        )}
+                        {isProcessing && <Loader2 className="w-4 h-4 animate-spin" />}
+                        {isProcessing ? 'Processing...' : 'Buy'}
                       </button>
                     </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             )}
-          </div>
-
-          {/* Payment Info */}
-          <div className="bg-gradient-to-r from-blue-50 to-purple-50 dark:from-blue-900/20 dark:to-purple-900/20 border border-primary-200 dark:border-primary-800 rounded-xl p-4 sm:p-6">
-            <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-4 flex items-center">
-              <CreditCard className="w-5 h-5 mr-2 text-primary-600 dark:text-primary-400" />
-              Secure Payment Information
-            </h3>
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-6">
-              <div>
-                <p className="font-medium text-gray-900 dark:text-white mb-3">Payment Methods</p>
-                <ul className="space-y-2 text-sm text-gray-700 dark:text-gray-300">
-                  <li className="flex items-center">
-                    <CheckCircle className="w-4 h-4 text-green-500 mr-2" />
-                    Visa, Mastercard, Verve
-                  </li>
-                  <li className="flex items-center">
-                    <CheckCircle className="w-4 h-4 text-green-500 mr-2" />
-                    Mobile Money (MTN, Vodafone, AirtelTigo)
-                  </li>
-                  <li className="flex items-center">
-                    <CheckCircle className="w-4 h-4 text-green-500 mr-2" />
-                    Bank Transfer
-                  </li>
-                </ul>
-              </div>
-              <div>
-                <p className="font-medium text-gray-900 dark:text-white mb-3">Security & Trust</p>
-                <ul className="space-y-2 text-sm text-gray-700 dark:text-gray-300">
-                  <li className="flex items-center">
-                    <CheckCircle className="w-4 h-4 text-green-500 mr-2" />
-                    256-bit SSL Encryption
-                  </li>
-                  <li className="flex items-center">
-                    <CheckCircle className="w-4 h-4 text-green-500 mr-2" />
-                    PCI DSS Compliant
-                  </li>
-                  <li className="flex items-center">
-                    <CheckCircle className="w-4 h-4 text-green-500 mr-2" />
-                    Powered by PayStack
-                  </li>
-                </ul>
-              </div>
-              <div>
-                <p className="font-medium text-gray-900 dark:text-white mb-3">Benefits</p>
-                <ul className="space-y-2 text-sm text-gray-700 dark:text-gray-300">
-                  <li className="flex items-center">
-                    <CheckCircle className="w-4 h-4 text-green-500 mr-2" />
-                    Credits never expire
-                  </li>
-                  <li className="flex items-center">
-                    <CheckCircle className="w-4 h-4 text-green-500 mr-2" />
-                    Instant activation
-                  </li>
-                  <li className="flex items-center">
-                    <CheckCircle className="w-4 h-4 text-green-500 mr-2" />
-                    30-day refund policy
-                  </li>
-                </ul>
-              </div>
-            </div>
-          </div>
-        </>
-      ) : (
-        <>
-          {/* Purchase History */}
-          <div>
-            <h2 className="text-xl font-bold text-gray-900 dark:text-white mb-4">
-              Purchase History
-            </h2>
-            
+            <p className="flex items-center justify-center gap-2 text-xs text-gray-500 dark:text-gray-400 text-center">
+              <ShieldCheck className="w-4 h-4 flex-shrink-0 text-green-500" />
+              Secure checkout by Paystack with card or mobile money. Credits never expire.
+            </p>
+          </section>
+        ) : (
+          <section>
             {purchases.length === 0 ? (
-              <div className="bg-white dark:bg-gray-800 rounded-lg shadow p-12 text-center">
-                <div className="text-6xl mb-4">💳</div>
-                <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-2">
-                  No purchases yet
-                </h3>
-                <p className="text-gray-600 dark:text-gray-400 mb-6">
-                  Your credit purchase history will appear here
-                </p>
+              <div className="rounded-2xl border border-dashed border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 p-10 text-center">
+                <Clock className="w-10 h-10 text-gray-400 mx-auto mb-3" />
+                <h3 className="font-semibold text-gray-900 dark:text-white">No purchases yet</h3>
+                <p className="text-sm text-gray-600 dark:text-gray-400 mt-1">Your SMS credit purchases will appear here.</p>
                 <button
                   onClick={() => setActiveTab('buy')}
-                  className="px-6 py-2 bg-primary-600 text-white rounded-lg hover:bg-primary-700 font-medium"
+                  className="mt-4 px-5 py-2 bg-primary-600 hover:bg-primary-700 text-white rounded-lg text-sm font-semibold"
                 >
-                  Buy Credits
+                  Buy SMS Credits
                 </button>
               </div>
             ) : (
-              <div className="bg-white dark:bg-gray-800 rounded-lg shadow overflow-hidden">
-                {/* Mobile Card List */}
-                <div className="sm:hidden divide-y divide-gray-200 dark:divide-gray-700">
+              <div className="rounded-2xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 overflow-hidden">
+                <ul className="sm:hidden divide-y divide-gray-200 dark:divide-gray-700">
                   {purchases.map((purchase) => (
-                    <div key={purchase._id} className="p-4">
-                      <div className="flex items-start justify-between gap-2">
+                    <li key={purchase._id} className="p-4 space-y-2">
+                      <div className="flex items-start justify-between gap-3">
                         <div className="min-w-0">
-                          <p className="text-sm font-medium text-gray-900 dark:text-white truncate">
-                            {purchase.package.name}
+                          <p className="text-sm font-semibold text-gray-900 dark:text-white">
+                            {purchase.package.credits.toLocaleString()} SMS credits
                           </p>
                           <p className="text-xs text-gray-500 dark:text-gray-400">
-                            {new Date(purchase.createdAt).toLocaleDateString('en-US', {
-                              month: 'short',
-                              day: 'numeric',
-                              year: 'numeric'
-                            })}{' '}
-                            {new Date(purchase.createdAt).toLocaleTimeString('en-US', {
-                              hour: '2-digit',
-                              minute: '2-digit'
-                            })}
+                            {formatDate(purchase.createdAt)} · {buyerName(purchase)}
                           </p>
                         </div>
                         <p className="text-sm font-semibold text-gray-900 dark:text-white flex-shrink-0">
                           {purchase.package.price.currency} {purchase.package.price.amount}
                         </p>
                       </div>
-
-                      <div className="flex items-center justify-between mt-2">
-                        <span className="text-xs text-gray-600 dark:text-gray-400">
-                          <span className="font-semibold text-gray-900 dark:text-white">{purchase.package.credits.toLocaleString()}</span> credits · {purchase.purchasedBy.firstName} {purchase.purchasedBy.lastName}
-                        </span>
-                      </div>
-
-                      <div className="flex items-center gap-2 mt-2">
-                        {getStatusBadge(purchase.status)}
-                        {purchase.creditsAdded && (
-                          <span className="text-xs text-green-600 dark:text-green-400 flex items-center">
-                            <CheckCircle className="w-3 h-3 mr-1" />
-                            Credits added
-                          </span>
-                        )}
-                      </div>
-                    </div>
+                      {getStatusBadge(purchase.status)}
+                    </li>
                   ))}
-                </div>
+                </ul>
 
-                {/* Desktop Table */}
                 <div className="hidden sm:block overflow-x-auto">
-                  <table className="w-full">
-                    <thead className="bg-gray-50 dark:bg-gray-700">
+                  <table className="w-full text-sm">
+                    <thead className="bg-gray-50 dark:bg-gray-900/40 text-left text-gray-500 dark:text-gray-400">
                       <tr>
-                        <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider">
-                          Date
-                        </th>
-                        <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider">
-                          Package
-                        </th>
-                        <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider">
-                          Credits
-                        </th>
-                        <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider">
-                          Amount
-                        </th>
-                        <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider">
-                          Status
-                        </th>
-                        <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider">
-                          Purchased By
-                        </th>
+                        {['Date', 'Package', 'SMS Credits', 'Amount', 'Status', 'Purchased by'].map((heading) => (
+                          <th key={heading} className="px-5 py-3 font-medium">{heading}</th>
+                        ))}
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-gray-200 dark:divide-gray-700">
+                    <tbody className="divide-y divide-gray-200 dark:divide-gray-700 text-gray-900 dark:text-white">
                       {purchases.map((purchase) => (
-                        <tr key={purchase._id} className="hover:bg-gray-50 dark:hover:bg-gray-700/50">
-                          <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900 dark:text-white">
-                            {new Date(purchase.createdAt).toLocaleDateString('en-US', {
-                              month: 'short',
-                              day: 'numeric',
-                              year: 'numeric'
-                            })}
-                            <br />
-                            <span className="text-xs text-gray-500">
-                              {new Date(purchase.createdAt).toLocaleTimeString('en-US', {
-                                hour: '2-digit',
-                                minute: '2-digit'
-                              })}
-                            </span>
+                        <tr key={purchase._id} className="hover:bg-gray-50 dark:hover:bg-gray-700/40">
+                          <td className="px-5 py-3 whitespace-nowrap">
+                            {formatDate(purchase.createdAt)}
+                            <span className="block text-xs text-gray-500">{formatTime(purchase.createdAt)}</span>
                           </td>
-                          <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900 dark:text-white">
-                            {purchase.package.name}
-                          </td>
-                          <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900 dark:text-white">
-                            <span className="font-semibold">{purchase.package.credits.toLocaleString()}</span>
-                          </td>
-                          <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900 dark:text-white">
+                          <td className="px-5 py-3">{purchase.package.name}</td>
+                          <td className="px-5 py-3 font-semibold tabular-nums">{purchase.package.credits.toLocaleString()}</td>
+                          <td className="px-5 py-3 whitespace-nowrap tabular-nums">
                             {purchase.package.price.currency} {purchase.package.price.amount}
                           </td>
-                          <td className="px-6 py-4 whitespace-nowrap">
-                            {getStatusBadge(purchase.status)}
-                            {purchase.creditsAdded && (
-                              <div className="text-xs text-green-600 dark:text-green-400 mt-1 flex items-center">
-                                <CheckCircle className="w-3 h-3 mr-1" />
-                                Credits added
-                              </div>
-                            )}
-                          </td>
-                          <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900 dark:text-white">
-                            {purchase.purchasedBy.firstName} {purchase.purchasedBy.lastName}
-                          </td>
+                          <td className="px-5 py-3">{getStatusBadge(purchase.status)}</td>
+                          <td className="px-5 py-3">{buyerName(purchase)}</td>
                         </tr>
                       ))}
                     </tbody>
                   </table>
                 </div>
+
+                {historyPagination && historyPagination.totalPages > 1 && (
+                  <div className="flex items-center justify-between px-4 sm:px-5 py-3 border-t border-gray-200 dark:border-gray-700">
+                    <p className="text-xs sm:text-sm text-gray-600 dark:text-gray-400">
+                      Page {historyPagination.page} of {historyPagination.totalPages} · {historyPagination.totalItems} total
+                    </p>
+                    <div className="flex gap-2">
+                      {([['Previous', -1, historyPagination.hasPrevPage], ['Next', 1, historyPagination.hasNextPage]] as const).map(
+                        ([label, step, enabled]) => (
+                          <button
+                            key={label}
+                            onClick={() => fetchHistory(historyPage + step)}
+                            disabled={!enabled || historyLoading}
+                            className="px-3 py-1.5 text-xs sm:text-sm font-medium rounded-lg border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 disabled:opacity-40 disabled:cursor-not-allowed hover:bg-gray-50 dark:hover:bg-gray-700"
+                          >
+                            {label}
+                          </button>
+                        )
+                      )}
+                    </div>
+                  </div>
+                )}
               </div>
             )}
-          </div>
-        </>
-      )}
-
-      {/* Payment Method Selection Modal */}
-      {showPaymentMethodModal && pendingPackage && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-          <div
-            className="fixed inset-0"
-            onClick={() => {
-              if (processingPaymentMethod) return;
-              setShowPaymentMethodModal(false);
-              setPendingPackage(null);
-            }}
-          />
-          <div className="relative bg-white dark:bg-gray-800 rounded-lg shadow-xl max-w-md w-full p-4 sm:p-6">
-            <div className="flex justify-between items-center mb-6">
-              <h3 className="text-xl font-semibold text-gray-900 dark:text-white">
-                Choose Payment Method
-              </h3>
-              <button
-                onClick={() => {
-                  if (processingPaymentMethod) return;
-                  setShowPaymentMethodModal(false);
-                  setPendingPackage(null);
-                }}
-                disabled={!!processingPaymentMethod}
-                className="text-gray-400 hover:text-gray-500 disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            <div className="mb-6">
-              <p className="text-sm text-gray-600 dark:text-gray-400 mb-2">
-                Package: <span className="font-semibold text-gray-900 dark:text-white">{pendingPackage.name}</span>
-              </p>
-              <p className="text-sm text-gray-600 dark:text-gray-400 mb-2">
-                Credits: <span className="font-semibold text-gray-900 dark:text-white">{pendingPackage.credits.toLocaleString()}</span>
-              </p>
-              <p className="text-sm text-gray-600 dark:text-gray-400">
-                Amount: <span className="font-semibold text-gray-900 dark:text-white">{pendingPackage.currency} {pendingPackage.price.toLocaleString()}</span>
-              </p>
-            </div>
-
-            {/* Wallet Balance Display */}
-            <div className="bg-primary-50 dark:bg-primary-900/20 rounded-lg p-4 mb-6">
-              <div className="flex items-center justify-between">
-                <span className="text-sm text-gray-600 dark:text-gray-400">Wallet Balance</span>
-                <span className="text-lg font-semibold text-gray-900 dark:text-white">
-                  {pendingPackage.currency} {walletBalance.toFixed(2)}
-                </span>
-              </div>
-              {walletBalance < pendingPackage.price && (
-                <p className="text-xs text-red-600 dark:text-red-400 mt-2">
-                  Insufficient balance. Need {pendingPackage.currency} {(pendingPackage.price - walletBalance).toFixed(2)} more.
-                </p>
-              )}
-            </div>
-
-            <div className="space-y-3">
-              {/* Wallet Payment Option */}
-              <button
-                onClick={() => handlePaymentMethodSelect('wallet')}
-                disabled={walletBalance < pendingPackage.price || !!processingPaymentMethod}
-                className={`w-full flex items-center justify-between p-4 rounded-lg border-2 transition-all ${
-                  walletBalance >= pendingPackage.price && !processingPaymentMethod
-                    ? 'border-blue-500 hover:bg-primary-50 dark:hover:bg-blue-900/20 cursor-pointer'
-                    : 'border-gray-300 dark:border-gray-600 opacity-50 cursor-not-allowed'
-                }`}
-              >
-                <div className="flex items-center">
-                  <div className="w-10 h-10 bg-primary-100 dark:bg-primary-900/30 rounded-full flex items-center justify-center mr-3">
-                    {processingPaymentMethod === 'wallet' ? (
-                      <Loader className="w-5 h-5 text-primary-600 dark:text-primary-400 animate-spin" />
-                    ) : (
-                      <Wallet className="w-5 h-5 text-primary-600 dark:text-primary-400" />
-                    )}
-                  </div>
-                  <div className="text-left">
-                    <p className="font-semibold text-gray-900 dark:text-white">
-                      {processingPaymentMethod === 'wallet' ? 'Processing...' : 'Pay with Wallet'}
-                    </p>
-                    <p className="text-xs text-gray-500 dark:text-gray-400">Use your available balance</p>
-                  </div>
-                </div>
-                {!processingPaymentMethod && walletBalance >= pendingPackage.price && (
-                  <CheckCircle className="w-5 h-5 text-primary-600 dark:text-primary-400" />
-                )}
-              </button>
-
-              {/* Paystack Payment Option */}
-              <button
-                onClick={() => handlePaymentMethodSelect('paystack')}
-                disabled={!!processingPaymentMethod}
-                className={`w-full flex items-center justify-between p-4 rounded-lg border-2 transition-all ${
-                  processingPaymentMethod
-                    ? 'border-gray-300 dark:border-gray-600 opacity-50 cursor-not-allowed'
-                    : 'border-gray-300 dark:border-gray-600 hover:border-purple-500 hover:bg-purple-50 dark:hover:bg-purple-900/20'
-                }`}
-              >
-                <div className="flex items-center">
-                  <div className="w-10 h-10 bg-purple-100 dark:bg-purple-900/30 rounded-full flex items-center justify-center mr-3">
-                    {processingPaymentMethod === 'paystack' ? (
-                      <Loader className="w-5 h-5 text-primary-600 dark:text-primary-400 animate-spin" />
-                    ) : (
-                      <CreditCard className="w-5 h-5 text-primary-600 dark:text-primary-400" />
-                    )}
-                  </div>
-                  <div className="text-left">
-                    <p className="font-semibold text-gray-900 dark:text-white">
-                      {processingPaymentMethod === 'paystack' ? 'Processing...' : 'Pay with Card'}
-                    </p>
-                    <p className="text-xs text-gray-500 dark:text-gray-400">Paystack secure payment</p>
-                  </div>
-                </div>
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+          </section>
+        )}
       </div>
     </FeatureGate>
   );

@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Send, CheckCircle, Clock, XCircle, AlertCircle, Info, Zap } from 'lucide-react';
+import { Send, CheckCircle, Clock, XCircle, Check, Loader2, RefreshCw, MessageSquare } from 'lucide-react';
 import api, { merchantAPI } from '../../../services/api';
 import { showToast } from '../../../utils/toasts';
 import ConfirmModal from '../../../components/modals/ConfirmModal';
@@ -17,6 +17,16 @@ interface SenderIdStatus {
   approvedAt: string | null;
   rejectionReason: string | null;
 }
+
+const STATUS_PILLS = {
+  none: { label: 'Platform default', classes: 'bg-gray-100 text-gray-700 dark:bg-gray-700 dark:text-gray-200', Icon: MessageSquare },
+  pending: { label: 'Under review', classes: 'bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-300', Icon: Clock },
+  approved: { label: 'Active', classes: 'bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-300', Icon: CheckCircle },
+  rejected: { label: 'Rejected', classes: 'bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-300', Icon: XCircle },
+  revoked: { label: 'Blocked', classes: 'bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-300', Icon: XCircle }
+};
+
+const CARD = 'rounded-2xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 p-5 sm:p-6';
 
 const SMSSettings = () => {
   const [senderId, setSenderId] = useState('');
@@ -95,409 +105,197 @@ const SMSSettings = () => {
     }
   };
 
-  const getStatusIcon = (stat: string) => {
-    switch(stat) {
-      case 'approved': return <CheckCircle className="w-12 h-12 text-green-500" />;
-      case 'pending': return <Clock className="w-12 h-12 text-yellow-500" />;
-      case 'revoked':
-      case 'rejected': return <XCircle className="w-12 h-12 text-red-500" />;
-      default: return <AlertCircle className="w-12 h-12 text-primary-600" />;
-    }
-  };
-
-  const getStatusColor = (stat: string) => {
-    switch(stat) {
-      case 'approved': return 'from-green-50 to-green-100/50 dark:from-green-900/20 dark:to-green-800/10 border-green-200 dark:border-green-800';
-      case 'pending': return 'from-yellow-50 to-yellow-100/50 dark:from-yellow-900/20 dark:to-yellow-800/10 border-yellow-200 dark:border-yellow-800';
-      case 'revoked':
-      case 'rejected': return 'from-red-50 to-red-100/50 dark:from-red-900/20 dark:to-red-800/10 border-red-200 dark:border-red-800';
-      default: return 'from-primary-50 to-primary-100/50 dark:from-primary-900/20 dark:to-primary-800/10 border-primary-200 dark:border-primary-800';
-    }
-  };
-
   if (loading) {
     return <Loader variant="skeleton-list" count={3} />;
   }
 
+  const state = status?.status || 'none';
+  const pill = STATUS_PILLS[state];
+  const canRequest = state === 'none' || state === 'rejected' || state === 'revoked';
+  // The preview follows what is being typed, then falls back to what is in use
+  const previewName = (canRequest && senderId) || status?.effectiveSenderId || 'SENDER';
+
+  const rules = [
+    { label: '3 to 11 characters', met: senderId.length >= 3 },
+    { label: 'Letters and numbers only, no spaces', met: /^[A-Z0-9]+$/.test(senderId) },
+    { label: 'Recognisably your church name', met: false, advisory: true }
+  ];
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (senderId.length >= 3) handleRegisterSenderId();
+  };
+
   return (
     <FeatureGate feature="smsSenderId" showUpgrade={!hasAccess}>
       <div className="space-y-6">
-        {/* Page Header */}
         <div>
           <h1 className="text-3xl font-bold text-gray-900 dark:text-gray-100">SMS Sender ID</h1>
           <p className="text-gray-600 dark:text-gray-400 mt-2">
-            Customize how your church appears when sending SMS messages to members
+            The name members see when your church sends them a text
           </p>
         </div>
 
-        {/* Benefits Banner - desktop/tablet only */}
-        <div className="hidden sm:flex bg-gradient-to-r from-primary-50 to-blue-50 dark:from-primary-900/20 dark:to-blue-900/20 border border-primary-200 dark:border-primary-800 rounded-lg p-4 items-start gap-3">
-          <Zap className="w-5 h-5 text-primary-600 dark:text-primary-400 flex-shrink-0 mt-0.5" />
-          <div>
-            <h3 className="font-medium text-primary-900 dark:text-primary-100">Benefits of Custom Sender ID</h3>
-            <p className="text-sm text-primary-700 dark:text-primary-300 mt-1">
-              Members will instantly recognize messages from your church, improving engagement and trust in your communications.
-            </p>
-          </div>
-        </div>
-
-        {/* Current Status Card */}
-        <div className={`bg-gradient-to-br ${getStatusColor(status?.status || 'none')} border-2 rounded-xl p-4 sm:p-6`}>
-          {/* Mobile layout */}
-          <div className="sm:hidden text-center space-y-1.5">
-            <div className="flex justify-center">
-              {React.cloneElement(getStatusIcon(status?.status || 'none'), { className: 'w-8 h-8' })}
-            </div>
-            <p className="text-xs font-medium text-gray-600 dark:text-gray-400 uppercase tracking-wide">Your Sender ID</p>
-            <p className="text-2xl font-bold text-gray-900 dark:text-gray-100 font-mono tracking-wider break-all">
-              {status?.effectiveSenderId || '—'}
-            </p>
-            {status?.status === 'none' && (
-              <p className="text-xs text-primary-700 dark:text-primary-300">Using default platform ID. Register a custom one below.</p>
-            )}
-            {status?.status === 'pending' && (
-              <p className="text-xs text-yellow-700 dark:text-yellow-300 font-medium">Pending approval</p>
-            )}
-            {status?.status === 'approved' && (
-              <p className="text-xs text-green-700 dark:text-green-300 font-medium">Active and ready</p>
-            )}
-            {status?.status === 'rejected' && (
-              <p className="text-xs text-red-700 dark:text-red-300">Request rejected — try another ID</p>
-            )}
-            {status?.status === 'revoked' && (
-              <p className="text-xs text-red-700 dark:text-red-300">Blocked — try another ID</p>
-            )}
-          </div>
-
-          {/* Desktop layout */}
-          <div className="hidden sm:block">
-            <div className="flex items-center justify-between mb-4">
-              <h2 className="text-lg font-semibold text-gray-900 dark:text-gray-100">Current Sender ID Status</h2>
-              {getStatusIcon(status?.status || 'none')}
-            </div>
-            <div className="space-y-3">
-              <div>
-                <p className="text-sm text-gray-600 dark:text-gray-400 font-medium">Using</p>
-                <p className="text-3xl font-bold text-gray-900 dark:text-gray-100 font-mono tracking-wider break-all">
-                  {status?.effectiveSenderId || '—'}
-                </p>
+        <div className="grid lg:grid-cols-3 gap-6 items-start">
+          <div className="lg:col-span-2 space-y-6">
+            {/* Current sender */}
+            <section className={CARD}>
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="text-sm text-gray-500 dark:text-gray-400">Messages are sent as</p>
+                  <p className="mt-1 text-3xl font-bold font-mono tracking-wide break-all text-gray-900 dark:text-white">
+                    {status?.effectiveSenderId || '—'}
+                  </p>
+                </div>
+                <span className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold ${pill.classes}`}>
+                  <pill.Icon className="w-3.5 h-3.5" />
+                  {pill.label}
+                </span>
               </div>
-              {status?.status === 'none' && (
-                <p className="text-sm text-primary-700 dark:text-primary-300">
-                  Currently using default platform sender ID. Register a custom one to personalize your SMS.
+
+              {state === 'none' && (
+                <p className="mt-3 text-sm text-gray-600 dark:text-gray-400">
+                  This is the platform's shared name. Request your own below.
                 </p>
               )}
-              {status?.status === 'pending' && (
-                <div>
-                  <p className="text-sm text-yellow-700 dark:text-yellow-300 font-medium">Pending approval</p>
-                  <p className="text-xs text-yellow-600 dark:text-yellow-400 mt-1">
-                    Requested: {new Date(status.registeredAt || '').toLocaleDateString()}
+              {state === 'approved' && (
+                <p className="mt-3 text-sm text-gray-600 dark:text-gray-400">
+                  Your sender ID is live
+                  {status?.approvedAt ? ` since ${new Date(status.approvedAt).toLocaleDateString()}` : ''}.
+                  To change it, contact support.
+                </p>
+              )}
+              {(state === 'rejected' || state === 'revoked') && (
+                <div className="mt-4 rounded-xl bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 p-4 text-sm text-red-800 dark:text-red-200">
+                  <p>
+                    <span className="font-mono font-bold">{status?.customSenderId}</span>{' '}
+                    {state === 'revoked' ? 'has been blocked.' : 'was not approved.'} Request a different name below.
                   </p>
+                  {status?.rejectionReason && <p className="mt-1">Reason: {status.rejectionReason}</p>}
                 </div>
               )}
-              {status?.status === 'approved' && (
-                <div>
-                  <p className="text-sm text-green-700 dark:text-green-300 font-medium">Active and Ready</p>
-                  <p className="text-xs text-green-600 dark:text-green-400 mt-1">
-                    Members see "{status.customSenderId}" on all SMS messages
-                  </p>
-                </div>
-              )}
-              {status?.status === 'rejected' && (
-                <p className="text-sm text-red-700 dark:text-red-300">Request was rejected. Try a different sender ID.</p>
-              )}
-              {status?.status === 'revoked' && (
-                <p className="text-sm text-red-700 dark:text-red-300">This sender ID has been blocked. Try a different one or contact support.</p>
-              )}
-            </div>
-          </div>
-        </div>
+            </section>
 
-        {/* Status: None - Registration Form */}
-        {status?.status === 'none' && (
-          <div className="bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 overflow-hidden shadow-sm">
-            <div className="px-4 py-4 sm:px-6 sm:py-5 border-b border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-700">
-              <h3 className="font-semibold text-gray-900 dark:text-gray-100">Register Your Custom Sender ID</h3>
-            </div>
-            <div className="p-4 sm:p-6 space-y-4 sm:space-y-6">
-              <div>
-                <label className="block text-sm font-semibold text-gray-900 dark:text-gray-100 mb-3">
-                  Enter Sender ID
+            {/* Review progress */}
+            {state === 'pending' && (
+              <section className={CARD}>
+                <h2 className="font-semibold text-gray-900 dark:text-white">
+                  Reviewing <span className="font-mono">{status?.customSenderId}</span>
+                </h2>
+                <ol className="mt-4 space-y-4">
+                  {[
+                    {
+                      title: 'Submitted',
+                      detail: status?.registeredAt ? new Date(status.registeredAt).toLocaleString() : '',
+                      done: true
+                    },
+                    { title: 'Under review', detail: 'Usually 24 to 48 hours', current: true },
+                    { title: 'Approved', detail: "We'll notify you, and your messages switch over" }
+                  ].map((step, index) => (
+                    <li key={step.title} className="flex gap-3">
+                      <span
+                        className={`w-7 h-7 flex-shrink-0 rounded-full flex items-center justify-center text-xs font-bold ${
+                          step.done
+                            ? 'bg-green-500 text-white'
+                            : step.current
+                              ? 'bg-amber-400 text-amber-950'
+                              : 'bg-gray-100 dark:bg-gray-700 text-gray-500'
+                        }`}
+                      >
+                        {step.done ? <Check className="w-4 h-4" /> : index + 1}
+                      </span>
+                      <div>
+                        <p className="text-sm font-semibold text-gray-900 dark:text-white">{step.title}</p>
+                        <p className="text-xs text-gray-500 dark:text-gray-400">{step.detail}</p>
+                      </div>
+                    </li>
+                  ))}
+                </ol>
+                <div className="mt-5 flex flex-col sm:flex-row gap-3">
+                  <button
+                    onClick={fetchSenderIdStatus}
+                    disabled={submitting}
+                    className="inline-flex items-center justify-center gap-2 rounded-lg bg-primary-600 hover:bg-primary-700 text-white px-4 py-2.5 text-sm font-semibold disabled:opacity-50"
+                  >
+                    <RefreshCw className="w-4 h-4" />
+                    Check status
+                  </button>
+                  <button
+                    onClick={handleCancelRequest}
+                    disabled={submitting}
+                    className="rounded-lg border border-red-300 dark:border-red-800 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 px-4 py-2.5 text-sm font-semibold disabled:opacity-50"
+                  >
+                    {submitting ? 'Cancelling...' : 'Cancel request'}
+                  </button>
+                </div>
+              </section>
+            )}
+
+            {/* Request form */}
+            {canRequest && (
+              <form onSubmit={handleSubmit} className={CARD}>
+                <label htmlFor="sender-id" className="block font-semibold text-gray-900 dark:text-white">
+                  Request your sender ID
                 </label>
-                <input
-                  type="text"
-                  value={senderId}
-                  onChange={(e) => {
-                    const value = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '');
-                    if (value.length <= 11) {
-                      setSenderId(value);
-                    }
-                  }}
-                  placeholder="e.g., ZIONHILL"
-                  maxLength={11}
-                  className="w-full px-4 py-3 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-primary-500 focus:border-transparent font-mono text-lg tracking-wider"
-                />
-                <div className="flex items-center justify-between mt-2">
-                  <p className="text-xs text-gray-500 dark:text-gray-400">3-11 characters, letters and numbers only</p>
-                  <p className="text-xs font-medium text-primary-600 dark:text-primary-400">{senderId.length}/11</p>
+                <div className="relative mt-3">
+                  <input
+                    id="sender-id"
+                    type="text"
+                    value={senderId}
+                    onChange={(e) => setSenderId(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 11))}
+                    placeholder="e.g. ZIONHILL"
+                    maxLength={11}
+                    autoComplete="off"
+                    className="w-full pl-4 pr-16 py-3 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white font-mono text-lg tracking-wider focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+                  />
+                  <span className="absolute right-4 top-1/2 -translate-y-1/2 text-xs text-gray-400 tabular-nums">
+                    {senderId.length}/11
+                  </span>
                 </div>
-              </div>
-
-              {/* Requirements Checklist */}
-              <div>
-                <h4 className="font-semibold text-gray-900 dark:text-gray-100 mb-3 flex items-center gap-2">
-                  <Info className="w-4 h-4 text-primary-600" />
-                  Requirements
-                </h4>
-                <div className="space-y-2.5">
-                  <label className="flex items-center p-3 rounded-lg border border-gray-200 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-700/50 transition-colors cursor-pointer">
-                    <CheckCircle className={`w-5 h-5 mr-3 flex-shrink-0 ${senderId.length >= 3 ? 'text-green-500' : 'text-gray-300 dark:text-gray-600'}`} />
-                    <span className={`text-sm ${senderId.length >= 3 ? 'text-gray-900 dark:text-gray-100 font-medium' : 'text-gray-600 dark:text-gray-400'}`}>
-                      At least 3 characters long
-                    </span>
-                  </label>
-                  <label className="flex items-center p-3 rounded-lg border border-gray-200 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-700/50 transition-colors cursor-pointer">
-                    <CheckCircle className={`w-5 h-5 mr-3 flex-shrink-0 ${/^[A-Z0-9]+$/.test(senderId) && senderId.length > 0 ? 'text-green-500' : 'text-gray-300 dark:text-gray-600'}`} />
-                    <span className={`text-sm ${/^[A-Z0-9]+$/.test(senderId) && senderId.length > 0 ? 'text-gray-900 dark:text-gray-100 font-medium' : 'text-gray-600 dark:text-gray-400'}`}>
-                      Letters and numbers only (no spaces)
-                    </span>
-                  </label>
-                  <label className="flex items-center p-3 rounded-lg border border-gray-200 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-700/50 transition-colors cursor-pointer">
-                    <CheckCircle className={`w-5 h-5 mr-3 flex-shrink-0 ${senderId.length > 0 ? 'text-green-500' : 'text-gray-300 dark:text-gray-600'}`} />
-                    <span className={`text-sm ${senderId.length > 0 ? 'text-gray-900 dark:text-gray-100 font-medium' : 'text-gray-600 dark:text-gray-400'}`}>
-                      Represents your church name
-                    </span>
-                  </label>
-                </div>
-                <p className="text-xs text-gray-600 dark:text-gray-400 mt-3 pl-3">Examples: ZIONHILL, GRACECHPL, VICTORYCH</p>
-              </div>
-
-              <button
-                onClick={handleRegisterSenderId}
-                disabled={submitting || senderId.length < 3}
-                className="w-full bg-primary-600 hover:bg-primary-700 disabled:bg-gray-300 disabled:cursor-not-allowed text-white px-6 py-3 rounded-lg font-semibold transition-colors flex items-center justify-center gap-2"
-              >
-                {submitting ? (
-                  <>
-                    <Loader className="w-5 h-5 animate-spin" />
-                    Submitting...
-                  </>
-                ) : (
-                  <>
-                    <Send className="w-5 h-5" />
-                    Register Sender ID
-                  </>
-                )}
-              </button>
-            </div>
-          </div>
-        )}
-
-        {/* Status: Pending */}
-        {status?.status === 'pending' && (
-          <div className="bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 overflow-hidden shadow-sm">
-            <div className="px-4 py-4 sm:px-6 sm:py-5 border-b border-gray-200 dark:border-gray-700 bg-yellow-50 dark:bg-yellow-900/20">
-              <h3 className="font-semibold text-yellow-900 dark:text-yellow-100 flex items-center gap-2">
-                <Clock className="w-5 h-5" />
-                Pending Approval
-              </h3>
-            </div>
-            <div className="p-4 sm:p-6 space-y-4">
-              <div className="bg-yellow-50 dark:bg-yellow-900/20 border border-yellow-200 dark:border-yellow-800 rounded-lg p-4">
-                <p className="text-yellow-900 dark:text-yellow-100">
-                  Your sender ID <span className="font-mono font-bold text-lg">"{status.customSenderId}"</span> is under review.
-                </p>
-                <p className="text-sm text-yellow-700 dark:text-yellow-300 mt-2">
-                  ⏱️ This typically takes 24-48 hours. We'll notify you once it's approved.
-                </p>
-                {status.registeredAt && (
-                  <p className="text-xs text-yellow-600 dark:text-yellow-400 mt-3">
-                    Submitted on {new Date(status.registeredAt).toLocaleDateString('en-US', {
-                      month: 'short',
-                      day: 'numeric',
-                      year: 'numeric',
-                      hour: '2-digit',
-                      minute: '2-digit'
-                    })}
-                  </p>
-                )}
-              </div>
-
-              <div className="bg-gray-50 dark:bg-gray-700/50 rounded-lg p-4">
-                <p className="text-sm text-gray-700 dark:text-gray-300">
-                  <strong>Meanwhile:</strong> Your SMS will continue using <span className="font-mono">"{status.platformSenderId}"</span>
-                </p>
-              </div>
-
-              <button
-                onClick={handleCancelRequest}
-                disabled={submitting}
-                className="w-full bg-red-600 hover:bg-red-700 disabled:bg-gray-300 text-white px-6 py-3 rounded-lg font-semibold transition-colors"
-              >
-                {submitting ? 'Cancelling...' : 'Cancel Request'}
-              </button>
-            </div>
-          </div>
-        )}
-
-        {/* Status: Approved */}
-        {status?.status === 'approved' && (
-          <div className="space-y-6">
-            
-            {/* <div className="bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 overflow-hidden shadow-sm">
-              <div className="px-4 py-4 sm:px-6 sm:py-5 border-b border-gray-200 dark:border-gray-700 bg-green-50 dark:bg-green-900/20">
-                <h3 className="font-semibold text-green-900 dark:text-green-100 flex items-center gap-2">
-                  <CheckCircle className="w-5 h-5" />
-                  Sender ID Active
-                </h3>
-              </div>
-              <div className="p-4 sm:p-6 space-y-4">
-                <div className="bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-800 rounded-lg p-4">
-                  <p className="text-green-900 dark:text-green-100">
-                    ✅ Members now see <span className="font-mono font-bold text-lg">"{status.customSenderId}"</span> when receiving SMS from your church.
-                  </p>
-                  {status.approvedAt && (
-                    <p className="text-xs text-green-700 dark:text-green-300 mt-3">
-                      Approved: {new Date(status.approvedAt).toLocaleDateString('en-US', {
-                        year: 'numeric',
-                        month: 'short',
-                        day: 'numeric',
-                        hour: '2-digit',
-                        minute: '2-digit'
-                      })}
-                    </p>
-                  )}
-                </div>
-
-                <div className="bg-primary-50 dark:bg-primary-900/20 border border-primary-200 dark:border-primary-800 rounded-lg p-4">
-                  <p className="text-sm text-primary-700 dark:text-primary-300">
-                    💡 <strong>Tip:</strong> Test it by sending an SMS to yourself from the messaging page.
-                  </p>
-                </div>
-              </div>
-            </div> */}
-
-            {/* Change Sender ID Section */}
-            <div className="bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 overflow-hidden shadow-sm">
-              <div className="px-4 py-4 sm:px-6 sm:py-5 border-b border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-700">
-                <h3 className="font-semibold text-gray-900 dark:text-gray-100">Change Sender ID</h3>
-              </div>
-              <div className="p-4 sm:p-6 space-y-4">
-                <p className="text-sm text-gray-600 dark:text-gray-400">Want to update your sender ID? Enter a new one below.</p>
-                <input
-                  type="text"
-                  value={senderId}
-                  onChange={(e) => {
-                    const value = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '');
-                    if (value.length <= 11) {
-                      setSenderId(value);
-                    }
-                  }}
-                  placeholder="e.g., ZIONHILL"
-                  maxLength={11}
-                  className="w-full px-4 py-3 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-primary-500 focus:border-transparent font-mono text-lg tracking-wider"
-                />
-                <div className="flex items-center justify-between">
-                  <p className="text-xs text-gray-500 dark:text-gray-400">3-11 characters, letters and numbers only</p>
-                  <p className="text-xs font-medium text-primary-600 dark:text-primary-400">{senderId.length}/11</p>
-                </div>
+                <ul className="mt-3 space-y-1.5">
+                  {rules.map((rule) => (
+                    <li key={rule.label} className="flex items-center gap-2 text-sm">
+                      <CheckCircle
+                        className={`w-4 h-4 flex-shrink-0 ${rule.met ? 'text-green-500' : 'text-gray-300 dark:text-gray-600'}`}
+                      />
+                      <span className="text-gray-600 dark:text-gray-400">
+                        {rule.label}
+                        {rule.advisory ? ' (checked at review)' : ''}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
                 <button
-                  onClick={handleRegisterSenderId}
+                  type="submit"
                   disabled={submitting || senderId.length < 3}
-                  className="w-full sm:w-auto bg-primary-600 hover:bg-primary-700 disabled:bg-gray-300 disabled:cursor-not-allowed text-white px-6 py-3 rounded-lg font-semibold transition-colors flex items-center justify-center gap-2"
+                  className="mt-5 w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-lg bg-primary-600 hover:bg-primary-700 text-white px-6 py-3 text-sm font-semibold disabled:bg-gray-300 dark:disabled:bg-gray-700 disabled:cursor-not-allowed"
                 >
-                  {submitting ? (
-                    <>
-                      <Loader className="w-5 h-5 animate-spin" />
-                      Submitting...
-                    </>
-                  ) : (
-                    <>
-                      <Send className="w-5 h-5" />
-                      Request Change
-                    </>
-                  )}
+                  {submitting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
+                  {submitting ? 'Submitting...' : 'Submit for review'}
                 </button>
-              </div>
-            </div>
+              </form>
+            )}
           </div>
-        )}
-        
 
-        {/* Status: Rejected */}
-        {(status?.status === 'rejected' || status?.status === 'revoked') && (
-          <div className="space-y-6">
-            <div className="bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 overflow-hidden shadow-sm">
-              <div className="px-4 py-4 sm:px-6 sm:py-5 border-b border-gray-200 dark:border-gray-700 bg-red-50 dark:bg-red-900/20">
-                <h3 className="font-semibold text-red-900 dark:text-red-100 flex items-center gap-2">
-                  <XCircle className="w-5 h-5" />
-                  {status.status === 'revoked' ? 'Sender ID Blocked' : 'Sender ID Rejected'}
-                </h3>
+          {/* Preview */}
+          <aside className={CARD}>
+            <h2 className="font-semibold text-gray-900 dark:text-white">How members see it</h2>
+            <div className="mt-4 rounded-2xl bg-gray-100 dark:bg-gray-900 p-4">
+              <div className="flex items-center gap-2 pb-3 border-b border-gray-200 dark:border-gray-700">
+                <span className="w-8 h-8 rounded-full bg-primary-600 text-white flex items-center justify-center text-sm font-bold">
+                  {previewName.charAt(0)}
+                </span>
+                <span className="font-mono font-semibold text-sm text-gray-900 dark:text-white break-all">{previewName}</span>
               </div>
-              <div className="p-4 sm:p-6 space-y-4">
-                <div className="bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-lg p-4">
-                  <p className="text-red-900 dark:text-red-100">
-                    The sender ID <span className="font-mono font-bold">"{status.customSenderId}"</span> {status.status === 'revoked' ? 'has been blocked.' : 'could not be approved.'}
-                  </p>
-                  {status.rejectionReason && (
-                    <div className="mt-3 p-3 bg-red-100 dark:bg-red-900/40 rounded border border-red-300 dark:border-red-700">
-                      <p className="text-xs font-semibold text-red-900 dark:text-red-100 uppercase tracking-wide">Reason</p>
-                      <p className="text-sm text-red-800 dark:text-red-200 mt-1">{status.rejectionReason}</p>
-                    </div>
-                  )}
-                </div>
-
-                <div className="bg-gray-50 dark:bg-gray-700/50 rounded-lg p-4">
-                  <p className="text-sm text-gray-700 dark:text-gray-300">
-                    Your SMS will continue using <span className="font-mono">"{status.platformSenderId}"</span> until approved.
-                  </p>
-                </div>
-              </div>
+              <p className="mt-3 inline-block rounded-2xl rounded-tl-sm bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-800 dark:text-gray-200 shadow-sm">
+                Hi Ama, service starts at 9am this Sunday. See you there!
+              </p>
             </div>
-
-            <div className="bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 overflow-hidden shadow-sm">
-              <div className="px-4 py-4 sm:px-6 sm:py-5 border-b border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-700">
-                <h3 className="font-semibold text-gray-900 dark:text-gray-100">Try Another Sender ID</h3>
-              </div>
-              <div className="p-4 sm:p-6 space-y-4">
-                <input
-                  type="text"
-                  value={senderId}
-                  onChange={(e) => {
-                    const value = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '');
-                    if (value.length <= 11) {
-                      setSenderId(value);
-                    }
-                  }}
-                  placeholder="e.g., ZIONHILL"
-                  maxLength={11}
-                  className="w-full px-4 py-3 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-primary-500 focus:border-transparent font-mono text-lg tracking-wider"
-                />
-                <div className="flex items-center justify-between">
-                  <p className="text-xs text-gray-500 dark:text-gray-400">3-11 characters, letters and numbers only</p>
-                  <p className="text-xs font-medium text-primary-600 dark:text-primary-400">{senderId.length}/11</p>
-                </div>
-                <button
-                  onClick={handleRegisterSenderId}
-                  disabled={submitting || senderId.length < 3}
-                  className="w-full bg-primary-600 hover:bg-primary-700 disabled:bg-gray-300 disabled:cursor-not-allowed text-white px-6 py-3 rounded-lg font-semibold transition-colors flex items-center justify-center gap-2"
-                >
-                  {submitting ? (
-                    <>
-                      <Loader className="w-5 h-5 animate-spin" />
-                      Submitting...
-                    </>
-                  ) : (
-                    <>
-                      <Send className="w-5 h-5" />
-                      Submit New Request
-                    </>
-                  )}
-                </button>
-              </div>
-            </div>
-          </div>
-        )}
+            <p className="mt-3 text-xs text-gray-500 dark:text-gray-400">
+              A name members recognise makes them more likely to trust and read your messages.
+            </p>
+          </aside>
+        </div>
 
         <ConfirmModal
           isOpen={showCancelModal}

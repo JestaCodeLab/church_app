@@ -275,7 +275,7 @@ const SMSDashboard: React.FC = () => {
         <div className="bg-gradient-to-r from-primary-600 to-primary-700 rounded-xl shadow-lg p-4 sm:p-6 text-white">
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
             <div>
-              <p className="text-primary-100 text-sm mb-1">Available Credits</p>
+              <p className="text-primary-100 text-sm mb-1">Available SMS Credits</p>
               <p className="text-3xl sm:text-4xl font-bold">{credits.balance.toLocaleString()}</p>
               <p className="text-primary-100 text-sm mt-2">
                 Plan: {credits.planCredits} | Purchased: {credits.purchasedCredits}
@@ -293,7 +293,7 @@ const SMSDashboard: React.FC = () => {
                   to="/messaging/credits"
                   className="flex-1 sm:flex-none text-center px-4 py-2 bg-white text-primary-600 rounded-lg hover:bg-primary-50 font-medium inline-block"
                 >
-                  Buy Credits
+                  Buy SMS Credits
                 </Link>
               </div>
               <p className="text-primary-100 text-xs">
@@ -424,7 +424,7 @@ const SMSDashboard: React.FC = () => {
           <div className="bg-white dark:bg-gray-800 rounded-lg shadow p-4 sm:p-6">
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-xs sm:text-sm text-gray-600 dark:text-gray-400">Credits Used (Period)</p>
+                <p className="text-xs sm:text-sm text-gray-600 dark:text-gray-400">SMS Credits Used (Period)</p>
                 <p className="text-xl sm:text-2xl font-bold text-gray-900 dark:text-white mt-1">
                   {stats?.totalCreditsUsed.toLocaleString() || '0'}
                 </p>
