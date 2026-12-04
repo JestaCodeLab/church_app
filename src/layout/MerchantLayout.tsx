@@ -479,7 +479,7 @@ const MerchantLayout = () => {
             lockedFeature: 'smsTemplates'
           },
           {
-            name: 'Credits',
+            name: 'SMS Credits',
             href: '/messaging/credits',
             icon: CreditCard,
             requiresFeature: 'smsCredits',
@@ -890,7 +890,7 @@ const MerchantLayout = () => {
         </header>
 
         {/* Page Content */}
-        <main className="flex-1 bg-gray-100 min-h-screen dark:bg-gray-900 overflow-y-auto p-4 pb-24 sm:p-6 sm:pb-24 lg:p-8">
+        <main className="flex-1 bg-gray-100 min-h-0 lg:min-h-screen dark:bg-gray-900 overflow-y-auto p-4 pb-24 sm:p-6 sm:pb-24 lg:p-8">
           <div className="max-w-full mx-auto">
             {/* Branch Context Banner */}
             {selectedBranch && (
