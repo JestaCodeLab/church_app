@@ -18,6 +18,7 @@ import {
 import api, { adminAPI } from '../../services/api';
 import { formatCurrency } from '../../utils/currency';
 import { format } from 'date-fns';
+import PageLoader from '../../components/ui/PageLoader';
 
 interface Transaction {
   _id: string;
@@ -412,12 +413,7 @@ const TransactionManagement: React.FC = () => {
 
       {/* Transactions Table */}
       <div className="bg-white dark:bg-gray-800 rounded-lg shadow overflow-hidden">
-        {loading ? (
-          <div className="p-12 text-center">
-            <RefreshCw className="w-8 h-8 animate-spin text-primary-600 mx-auto mb-4" />
-            <p className="text-gray-600 dark:text-gray-400">Loading transactions...</p>
-          </div>
-        ) : transactions.length === 0 ? (
+        {loading ? (<PageLoader />) : transactions.length === 0 ? (
           <div className="p-12 text-center">
             <DollarSign className="w-12 h-12 text-gray-400 mx-auto mb-4" />
             <p className="text-gray-600 dark:text-gray-400">No transactions found</p>

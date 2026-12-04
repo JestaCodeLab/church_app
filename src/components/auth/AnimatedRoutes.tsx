@@ -131,6 +131,7 @@ import NewProject from '../../pages/merchant/giving/projects/NewProject';
 import Tithes from '../../pages/merchant/giving/Tithes';
 import Offerings from '../../pages/merchant/giving/Offerings';
 import GivingBranchGate from '../../components/giving/GivingBranchGate';
+import PageLoader from '../ui/PageLoader';
 
 // Add this wrapper component
 const RegisterGuard = ({ children }: { children: React.ReactNode }) => {
@@ -138,11 +139,7 @@ const RegisterGuard = ({ children }: { children: React.ReactNode }) => {
 
 
   if (loading) {
-    return (
-      <div className="min-h-screen flex items-center justify-center">
-        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary-600"></div>
-      </div>
-    );
+    return <PageLoader fullScreen />;
   }
 
   // Only allow register on main domain

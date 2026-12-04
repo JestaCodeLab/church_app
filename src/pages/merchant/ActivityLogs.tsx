@@ -1,16 +1,16 @@
 import React, { useState, useEffect } from 'react';
-import { 
-  Activity, 
-  Download, 
-  Filter, 
-  Search, 
-  ChevronDown,
-  Loader
+import {
+  Activity,
+  Download,
+  Filter,
+  Search,
+  ChevronDown
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import api from '../../services/api';
 import PermissionGuard from '../../components/guards/PermissionGuard';
 import { PermissionRoute } from '../../components/guards/PermissionRoute';
+import PageLoader from '../../components/ui/PageLoader';
 
 interface ActivityLog {
   _id: string;
@@ -257,12 +257,7 @@ const ActivityLogs = () => {
 
         {/* Logs Table */}
         <div className="bg-white dark:bg-slate-800 rounded-lg sm:rounded-xl border border-slate-200 dark:border-slate-700 shadow-sm overflow-hidden">
-          {loading ? (
-            <div className="p-8 text-center">
-              <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary-600 mx-auto mb-2"></div>
-              <p className="text-slate-600 dark:text-slate-400 text-sm">Loading activity logs...</p>
-            </div>
-          ) : logs.length === 0 ? (
+          {loading ? (<PageLoader />) : logs.length === 0 ? (
             <div className="text-center py-12">
               <Activity size={32} className="mx-auto mb-2 text-slate-400 dark:text-slate-600" />
               <p className="text-slate-600 dark:text-slate-400 font-medium">No activity logs found</p>

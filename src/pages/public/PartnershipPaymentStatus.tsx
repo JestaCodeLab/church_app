@@ -3,6 +3,7 @@ import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import { CheckCircle2, XCircle, Loader2, Heart, ArrowLeft } from 'lucide-react';
 import { partnershipAPI } from '../../services/api';
 import { formatCurrency } from '../../utils/currency';
+import PageLoader from '../../components/ui/PageLoader';
 
 interface PaymentData {
   reference: string;
@@ -73,14 +74,7 @@ const PartnershipPaymentStatus: React.FC = () => {
   }, [reference, isVerified, verifyPayment]);
 
   if (loading) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-gray-50 dark:bg-gray-900">
-        <div className="text-center">
-          <Loader2 className="w-12 h-12 text-primary-600 animate-spin mx-auto mb-4" />
-          <p className="text-gray-600 dark:text-gray-400">Verifying your partnership contribution...</p>
-        </div>
-      </div>
-    );
+    return <PageLoader fullScreen />;
   }
 
   if (error) {

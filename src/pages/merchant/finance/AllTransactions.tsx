@@ -6,6 +6,7 @@ import {
 import { financeAPI, settingsAPI, messagingAPI } from '../../../services/api';
 import { showToast } from '../../../utils/toasts';
 import { format } from 'date-fns';
+import PageLoader from '../../../components/ui/PageLoader';
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -185,11 +186,7 @@ const IncomeTab = ({ category }: { category: 'offering' | 'tithe' }) => {
               <tr>{columns.map(h => <th key={h} className={thCls}>{h}</th>)}</tr>
             </thead>
             <tbody className="divide-y divide-gray-100 dark:divide-gray-700 bg-white dark:bg-gray-900">
-              {loading ? (
-                <tr><td colSpan={6} className="py-10 text-center">
-                  <div className="animate-spin mx-auto h-6 w-6 rounded-full border-b-2 border-primary-600" />
-                </td></tr>
-              ) : rows.length === 0 ? (
+              {loading ? (<tr><td colSpan={6} className="py-10 text-center"><PageLoader /></td></tr>) : rows.length === 0 ? (
                 <tr><td colSpan={6} className="py-12 text-center text-gray-400 dark:text-gray-500">
                   {category === 'offering'
                     ? <HeartHandshake className="w-10 h-10 mx-auto mb-3 opacity-30" />
@@ -271,11 +268,7 @@ const SubscriptionsTab = () => {
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-100 dark:divide-gray-700 bg-white dark:bg-gray-900">
-              {loading ? (
-                <tr><td colSpan={5} className="py-10 text-center">
-                  <div className="animate-spin mx-auto h-6 w-6 rounded-full border-b-2 border-primary-600" />
-                </td></tr>
-              ) : rows.length === 0 ? (
+              {loading ? (<tr><td colSpan={5} className="py-10 text-center"><PageLoader /></td></tr>) : rows.length === 0 ? (
                 <tr><td colSpan={5} className="py-12 text-center text-gray-400 dark:text-gray-500">
                   <DollarSign className="w-10 h-10 mx-auto mb-3 opacity-30" />
                   <p className="text-sm">No subscription transactions found</p>
@@ -343,11 +336,7 @@ const SmsPurchaseTab = () => {
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-100 dark:divide-gray-700 bg-white dark:bg-gray-900">
-              {loading ? (
-                <tr><td colSpan={6} className="py-10 text-center">
-                  <div className="animate-spin mx-auto h-6 w-6 rounded-full border-b-2 border-primary-600" />
-                </td></tr>
-              ) : rows.length === 0 ? (
+              {loading ? (<tr><td colSpan={6} className="py-10 text-center"><PageLoader /></td></tr>) : rows.length === 0 ? (
                 <tr><td colSpan={6} className="py-12 text-center text-gray-400 dark:text-gray-500">
                   <MessageSquare className="w-10 h-10 mx-auto mb-3 opacity-30" />
                   <p className="text-sm">No SMS purchases found</p>

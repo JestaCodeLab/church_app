@@ -7,6 +7,7 @@ import { useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import ConfirmModal from '../../../components/modals/ConfirmModal';
 import DatePicker from '../../../components/ui/DatePicker';
+import PageLoader from '../../../components/ui/PageLoader';
 
 interface Tithe {
   _id: string;
@@ -503,11 +504,7 @@ const Tithes: React.FC = () => {
 
       {/* Records Table */}
       <div className="bg-white dark:bg-slate-800 rounded-lg border border-slate-200 dark:border-slate-700 overflow-hidden">
-        {loading ? (
-          <div className="flex items-center justify-center py-12">
-            <Loader className="w-6 h-6 animate-spin text-blue-600" />
-          </div>
-        ) : tithes.length === 0 ? (
+        {loading ? (<PageLoader />) : tithes.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-16">
             <div className="mb-4 p-4 bg-slate-100 dark:bg-slate-700 rounded-full">
               <Calendar className="w-8 h-8 text-slate-500 dark:text-slate-400" />

@@ -9,7 +9,6 @@ import {
   Share2,
   Users,
   Clock,
-  Loader2,
   PenSquare,
   RefreshCw
 } from 'lucide-react';
@@ -21,6 +20,7 @@ import { socialMediaAPI } from '../../../services/api';
 import BranchSelectionModal from '../../../components/social-media/BranchSelectionModal';
 import { useSocialBranchSelection } from '../../../hooks/useSocialBranchSelection';
 import toast from 'react-hot-toast';
+import PageLoader from '../../../components/ui/PageLoader';
 
 interface OverviewData {
   accounts: number;
@@ -152,11 +152,7 @@ const SocialAnalytics: React.FC = () => {
   };
 
   if (loadingBranches || loading) {
-    return (
-      <div className="flex items-center justify-center h-64">
-        <Loader2 className="w-8 h-8 animate-spin text-primary-600" />
-      </div>
-    );
+    return <PageLoader />;
   }
 
   const hasData = overview && overview.posts.published > 0;

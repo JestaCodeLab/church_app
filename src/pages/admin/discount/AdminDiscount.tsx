@@ -10,7 +10,6 @@ import {
   Calendar,
   Users,
   TrendingUp,
-  Loader,
   CheckCircle,
   XCircle,
   AlertCircle,
@@ -19,6 +18,7 @@ import {
 import { discountAPI } from '../../../services/api';
 import { showToast } from '../../../utils/toasts';
 import ConfirmModal from '../../../components/modals/ConfirmModal';
+import PageLoader from '../../../components/ui/PageLoader';
 
 const AdminDiscounts = () => {
   const navigate = useNavigate();
@@ -123,11 +123,7 @@ const AdminDiscounts = () => {
   };
 
   if (loading) {
-    return (
-      <div className="flex items-center justify-center h-64">
-        <Loader className="w-8 h-8 animate-spin text-primary-600" />
-      </div>
-    );
+    return <PageLoader />;
   }
 
   return (

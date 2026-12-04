@@ -15,6 +15,7 @@ import {
 import { eventAPI, branchAPI } from '../../../services/api';
 import { showToast } from '../../../utils/toasts';
 import { format } from 'date-fns';
+import PageLoader from '../../../components/ui/PageLoader';
 
 const GuestManagement = () => {
   const navigate = useNavigate();
@@ -228,11 +229,7 @@ const GuestManagement = () => {
 
       {/* Guests List */}
       <div className="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700">
-        {loading ? (
-          <div className="flex items-center justify-center py-12">
-            <Loader className="w-8 h-8 animate-spin text-primary-600" />
-          </div>
-        ) : uniqueGuests.length === 0 ? (
+        {loading ? (<PageLoader />) : uniqueGuests.length === 0 ? (
           <div className="text-center py-12">
             <Users className="w-16 h-16 mx-auto text-gray-400 mb-4" />
             <h3 className="text-lg font-semibold text-gray-900 dark:text-gray-100 mb-2">

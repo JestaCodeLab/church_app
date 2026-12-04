@@ -15,7 +15,7 @@ import {
 } from 'lucide-react';
 import { showToast } from '../../../utils/toasts';
 import FeatureGate from '../../../components/access/FeatureGate';
-import Loader from '../../../components/ui/Loader';
+import PageLoader from '../../../components/ui/PageLoader';
 
 const LOW_BALANCE = 50;
 
@@ -165,6 +165,36 @@ const MessagingCredits: React.FC = () => {
     await handlePaystackPurchase(pkg);
   };
 
+  const resetPurchase = () => {
+    setPurchasing(false);
+    setSelectedPackage(null);
+  };
+
+  // Open FlockText's Paystack checkout as a popup. The checkout link ends in the
+  // access code Paystack needs; anything else falls back to a normal redirect.
+  const openCheckout = async (authorizationUrl: string, reference: string) => {
+    const redirect = () => { window.location.href = authorizationUrl; };
+
+    try {
+      const { hostname, pathname } = new URL(authorizationUrl);
+      const accessCode = pathname.split('/').filter(Boolean)[0];
+      if (hostname !== 'checkout.paystack.com' || !accessCode) return redirect();
+
+      const { default: PaystackPop } = await import('@paystack/inline-js');
+      new PaystackPop().resumeTransaction(accessCode, {
+        onSuccess: async () => {
+          await verifyPayment(reference);
+          resetPurchase();
+        },
+        onCancel: resetPurchase,
+        onError: redirect
+      });
+    } catch (error) {
+      console.error('Could not open the payment popup', error);
+      redirect();
+    }
+  };
+
   const handlePaystackPurchase = async (pkg: CreditPackage) => {
     try {
       // Initialize purchase on backend — payment is routed through
@@ -181,7 +211,7 @@ const MessagingCredits: React.FC = () => {
         return;
       }
 
-      const { mode, authorizationUrl } = response.data.data;
+      const { mode, authorizationUrl, reference } = response.data.data;
 
       if (mode === 'stub') {
         // Local/dev — FlockText applied credits immediately, no checkout needed
@@ -199,10 +229,7 @@ const MessagingCredits: React.FC = () => {
         return;
       }
 
-      // Redirect the browser to FlockText's hosted Paystack checkout.
-      // On completion, Paystack redirects back to our callbackUrl with
-      // ?reference=..., which the page's useEffect picks up and verifies.
-      window.location.href = authorizationUrl;
+      await openCheckout(authorizationUrl, reference);
     } catch (error: any) {
       const errorMsg = error.response?.data?.message || 'Failed to initiate purchase';
       showToast.error(errorMsg);
@@ -245,7 +272,7 @@ const MessagingCredits: React.FC = () => {
   };
 
   if (loading) {
-    return <Loader variant="skeleton-cards" count={3} />;
+    return <PageLoader />;
   }
 
   const branchName = (selectedBranch as any)?.name;

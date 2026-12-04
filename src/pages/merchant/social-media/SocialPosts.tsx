@@ -3,7 +3,6 @@ import { useNavigate } from 'react-router-dom';
 import {
   PenSquare,
   Eye,
-  Loader2,
   Calendar,
   Search,
   MoreHorizontal,
@@ -24,6 +23,7 @@ import PostStatusBadge from '../../../components/social-media/PostStatusBadge';
 import BranchSelectionModal from '../../../components/social-media/BranchSelectionModal';
 import { useSocialBranchSelection } from '../../../hooks/useSocialBranchSelection';
 import toast from 'react-hot-toast';
+import PageLoader from '../../../components/ui/PageLoader';
 
 type PostStatusFilter = 'all' | 'draft' | 'scheduled' | 'published' | 'failed';
 type DateRange = 'all' | '7' | '30' | '90';
@@ -212,11 +212,7 @@ const SocialPosts: React.FC = () => {
   const endItem = Math.min(page * limit, totalPosts);
 
   if (loadingBranches) {
-    return (
-      <div className="flex items-center justify-center h-64">
-        <Loader2 className="w-8 h-8 animate-spin text-primary-600" />
-      </div>
-    );
+    return <PageLoader />;
   }
 
   return (
@@ -317,11 +313,7 @@ const SocialPosts: React.FC = () => {
       </div>
 
       {/* Loading */}
-      {loading && (
-        <div className="flex items-center justify-center py-12">
-          <Loader2 className="w-8 h-8 animate-spin text-primary-600" />
-        </div>
-      )}
+      {loading && <PageLoader />}
 
       {/* Table */}
       {!loading && (

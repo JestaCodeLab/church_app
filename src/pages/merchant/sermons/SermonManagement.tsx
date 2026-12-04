@@ -8,6 +8,7 @@ import AudioPlayer from '../../../components/ui/AudioPlayer';
 import VideoPlayer from '../../../components/ui/VideoPlayer';
 import ConfirmModal from '../../../components/modals/ConfirmModal';
 import { showToast } from '../../../utils/toasts';
+import PageLoader from '../../../components/ui/PageLoader';
 
 interface Sermon {
   _id: string;
@@ -247,14 +248,7 @@ const SermonManagement: React.FC = () => {
 
 
       {/* Sermons List */}
-      {loading ? (
-        <div className="flex items-center justify-center py-12">
-          <div className="text-center">
-            <Loader className="w-8 h-8 text-purple-500 animate-spin mx-auto mb-3" />
-            <p className="text-gray-600 dark:text-gray-400">Loading sermons...</p>
-          </div>
-        </div>
-      ) : sermons.length === 0 ? (
+      {loading ? (<PageLoader />) : sermons.length === 0 ? (
         <div className="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-12 text-center">
           <Music className="w-12 h-12 text-gray-300 dark:text-gray-600 mx-auto mb-4" />
           <p className="text-gray-600 dark:text-gray-400 mb-4 font-medium">No sermons yet. Create your first one!</p>

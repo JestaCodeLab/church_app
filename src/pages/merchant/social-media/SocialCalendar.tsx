@@ -3,8 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import {
   ChevronLeft,
   ChevronRight,
-  PenSquare,
-  Loader2
+  PenSquare
 } from 'lucide-react';
 import { socialMediaAPI } from '../../../services/api';
 import { SocialPost, POST_STATUS_INFO, PLATFORM_INFO } from '../../../types/socialMedia';
@@ -12,6 +11,7 @@ import PostStatusBadge from '../../../components/social-media/PostStatusBadge';
 import BranchSelectionModal from '../../../components/social-media/BranchSelectionModal';
 import { useSocialBranchSelection } from '../../../hooks/useSocialBranchSelection';
 import toast from 'react-hot-toast';
+import PageLoader from '../../../components/ui/PageLoader';
 
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
@@ -84,11 +84,7 @@ const SocialCalendar: React.FC = () => {
     today.getDate() === day && today.getMonth() === month && today.getFullYear() === year;
 
   if (loadingBranches || loading) {
-    return (
-      <div className="flex items-center justify-center h-64">
-        <Loader2 className="w-8 h-8 animate-spin text-primary-600" />
-      </div>
-    );
+    return <PageLoader />;
   }
 
   return (
@@ -150,11 +146,7 @@ const SocialCalendar: React.FC = () => {
         </div>
 
         {/* Calendar Grid */}
-        {loading ? (
-          <div className="flex items-center justify-center py-20">
-            <Loader2 className="w-8 h-8 animate-spin text-primary-600" />
-          </div>
-        ) : (
+        {loading ? (<PageLoader />) : (
           <div className="grid grid-cols-7">
             {calendarDays.map((day, i) => {
               const dayPosts = day ? getPostsForDay(day) : [];

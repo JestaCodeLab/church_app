@@ -12,7 +12,6 @@ import {
   CheckCircle,
   Ban,
   Settings,
-  Loader,
   Church,
   UserCheck,
   TrendingDown,
@@ -40,6 +39,7 @@ import { useNavigate, useParams } from 'react-router-dom';
 import ConfirmModal from '../../components/modals/ConfirmModal';
 import AdminAddMemberModal from '../../components/admin/AdminAddMemberModal';
 import AddBranchModal from '../../components/admin/AddBranchModal';
+import PageLoader from '../../components/ui/PageLoader';
 
 const MerchantDetail = () => {
   const navigate = useNavigate();
@@ -173,11 +173,7 @@ const confirmSuspend = async () => {
   ];
 
   if (loading) {
-    return (
-      <div className="flex items-center justify-center h-64">
-        <Loader className="w-8 h-8 animate-spin text-primary-600" />
-      </div>
-    );
+    return <PageLoader />;
   }
 
   if (!data) {

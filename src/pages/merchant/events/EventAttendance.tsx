@@ -20,6 +20,7 @@ import { showToast } from '../../../utils/toasts';
 import { format } from 'date-fns';
 import ConfirmModal from '../../../components/modals/ConfirmModal';
 import { usePaginatedQuery } from '../../../hooks/usePaginatedQuery';
+import PageLoader from '../../../components/ui/PageLoader';
 
 const EventAttendance = () => {
   const { id } = useParams();
@@ -604,14 +605,7 @@ const EventAttendance = () => {
           </div>
 
           {/* Attendance List */}
-          {loading ? (
-            <div className="flex items-center justify-center py-16">
-              <div className="text-center">
-                <Loader className="w-10 h-10 animate-spin text-primary-600 dark:text-primary-400 mx-auto mb-3" />
-                <p className="text-gray-600 dark:text-gray-400">Loading attendance...</p>
-              </div>
-            </div>
-          ) : filteredAttendance.length === 0 ? (
+          {loading ? (<PageLoader />) : filteredAttendance.length === 0 ? (
             <div className="text-center py-16">
               <Users className="w-16 h-16 mx-auto text-gray-300 dark:text-gray-600 mb-4" />
               <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-2">

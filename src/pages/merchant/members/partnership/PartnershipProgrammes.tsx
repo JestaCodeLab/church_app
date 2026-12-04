@@ -5,6 +5,7 @@ import { partnershipAPI } from '../../../../services/api';
 import { showToast } from '../../../../utils/toasts';
 import { formatCurrency, getMerchantCurrency } from '../../../../utils/currency';
 import PermissionGuard from '../../../../components/guards/PermissionGuard';
+import PageLoader from '../../../../components/ui/PageLoader';
 
 interface Tier {
   name: string;
@@ -393,12 +394,7 @@ const PartnershipProgrammes = () => {
       </div>
 
       {/* Programmes List */}
-      {loading ? (
-        <div className="text-center py-12">
-          <div className="inline-block animate-spin rounded-full h-8 w-8 border-b-2 border-primary-600"></div>
-          <p className="mt-2 text-sm text-gray-500">Loading programmes...</p>
-        </div>
-      ) : filteredProgrammes.length === 0 ? (
+      {loading ? (<PageLoader />) : filteredProgrammes.length === 0 ? (
         <div className="text-center py-12 bg-white dark:bg-gray-800 rounded-lg shadow">
           <HandHeart className="mx-auto h-12 w-12 text-gray-400" />
           <h3 className="mt-2 text-sm font-medium text-gray-900 dark:text-gray-100">No partnership programmes</h3>

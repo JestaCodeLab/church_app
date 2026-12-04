@@ -29,7 +29,7 @@ import PermissionGuard from '../../../components/guards/PermissionGuard';
 import { usePaginatedQuery } from '../../../hooks/usePaginatedQuery';
 import { useBranch } from '../../../context/BranchContext';
 import { usePageTour } from '../../../hooks/usePageTour';
-import Loader from '../../../components/ui/Loader';
+import PageLoader from '../../../components/ui/PageLoader';
 
 interface AllEventsProps {
   mode: 'services' | 'events';
@@ -221,9 +221,7 @@ const AllEvents = ({ mode }: AllEventsProps) => {
           )}
         </div>
 
-        {loading ? (
-          <Loader variant="skeleton-table" count={10} />
-        ) : events.length === 0 ? (
+        {loading ? (<PageLoader />) : events.length === 0 ? (
           <div className="text-center py-12">
             <Calendar className="w-16 h-16 mx-auto text-gray-400 mb-4" />
             <h3 className="text-lg font-semibold text-gray-900 dark:text-gray-100 mb-2">

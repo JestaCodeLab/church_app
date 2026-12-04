@@ -6,6 +6,7 @@ import { getSecureItem } from '../../utils/encryption';
 import { merchantAPI } from '../../services/api';
 import axios from 'axios';
 import ConfirmModal from '../modals/ConfirmModal';
+import PageLoader from '../ui/PageLoader';
 
 // Interface for merchant branding with login slides
 interface MerchantBranding {
@@ -242,11 +243,7 @@ const handleSubmit = async (e: React.FormEvent) => {
   };
 
   if (loadingData) {
-    return (
-      <div className="flex items-center justify-center py-12">
-        <Loader className="w-8 h-8 animate-spin text-primary-600" />
-      </div>
-    );
+    return <PageLoader />;
   }
 
   return (

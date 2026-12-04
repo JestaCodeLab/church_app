@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { ArrowLeft, Save, Loader, Plus, X } from 'lucide-react';
 import { planAPI, adminAPI } from '../../../services/api';
 import { showToast } from '../../../utils/toasts';
+import PageLoader from '../../../components/ui/PageLoader';
 
 interface FeatureDoc {
   _id: string;
@@ -462,11 +463,7 @@ const AdminCreatePlan = () => {
               Set resource limits for this plan. Leave empty or set to 0 for unlimited.
             </p>
 
-            {loadingData ? (
-              <div className="flex items-center justify-center py-8">
-                <Loader className="w-6 h-6 animate-spin text-primary-600" />
-              </div>
-            ) : limitDefinitions.length > 0 ? (
+            {loadingData ? (<PageLoader />) : limitDefinitions.length > 0 ? (
               limitsByCategory().map(category => (
                 <div key={category.name}>
                   <h3 className="text-lg font-semibold text-gray-900 dark:text-gray-100 mb-4">
@@ -547,11 +544,7 @@ const AdminCreatePlan = () => {
         {/* Features Tab */}
         {activeTab === 'features' && (
           <div className="space-y-6">
-            {loadingData ? (
-              <div className="flex items-center justify-center py-8">
-                <Loader className="w-6 h-6 animate-spin text-primary-600" />
-              </div>
-            ) : allFeatures.length === 0 ? (
+            {loadingData ? (<PageLoader />) : allFeatures.length === 0 ? (
               <div className="text-center py-8">
                 <p className="text-gray-500 dark:text-gray-400 mb-3">
                   No features defined yet. Create features from the Feature Management page first.

@@ -5,6 +5,7 @@ import toast from 'react-hot-toast';
 import { Users, UserPlus, CheckCircle, Mail, Phone, MapPin, Calendar, Clock, XCircle } from 'lucide-react';
 import api from '../../services/api';
 import { validateEmail, validatePhone } from '../../utils/validators';
+import PageLoader from '../../components/ui/PageLoader';
 
 const API_URL = process.env.REACT_APP_API_URL || 'http://localhost:5000/api/v1';
 
@@ -338,14 +339,7 @@ const handleSetPrimaryDepartment = (deptId) => {
 
   // Loading state
   if (statusLoading) {
-    return (
-      <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-50 dark:from-gray-900 dark:to-gray-800 flex items-center justify-center p-4">
-        <div className="text-center">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary-600 mx-auto mb-4"></div>
-          <p className="text-gray-600 dark:text-gray-400">Loading...</p>
-        </div>
-      </div>
-    );
+    return <PageLoader fullScreen />;
   }
 
   // Registration not accepting (paused, expired, scheduled, disabled)

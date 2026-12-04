@@ -5,6 +5,7 @@ import ThemeToggle from '../ui/ThemeToggle';
 import AppLogo from '../ui/AppLogo';
 import { useMerchant } from '../../context/MerchantContext';
 import { useNavigate } from 'react-router';
+import PageLoader from '../ui/PageLoader';
 
 interface AuthLayoutProps {
   children: ReactNode;
@@ -41,14 +42,7 @@ const AuthLayout: React.FC<AuthLayoutProps> = ({
 
   // SHOW LOADING SCREEN WHILE FETCHING MERCHANT DATA ON SUBDOMAIN
   if (merchantLoading && !isMainDomain) {
-    return (
-      <div className="min-h-screen bg-gradient-to-br from-primary-50 via-secondary-50 to-primary-100 dark:from-gray-900 dark:via-gray-800 dark:to-gray-900 flex items-center justify-center">
-        <div className="text-center">
-          <div className="animate-spin rounded-full h-16 w-16 border-b-4 border-primary-600 mx-auto mb-4"></div>
-          <p className="text-gray-600 dark:text-gray-400">Loading...</p>
-        </div>
-      </div>
-    );
+    return <PageLoader fullScreen />;
   }
 
 

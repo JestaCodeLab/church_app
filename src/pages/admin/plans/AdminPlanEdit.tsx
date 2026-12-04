@@ -3,6 +3,7 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { ArrowLeft, Save, Loader, AlertCircle, Plus, X } from 'lucide-react';
 import api, { planAPI, adminAPI } from '../../../services/api';
 import { showToast } from '../../../utils/toasts';
+import PageLoader from '../../../components/ui/PageLoader';
 
 interface Category {
   _id: string;
@@ -264,11 +265,7 @@ const AdminPlanEdit = () => {
   };
 
   if (loading) {
-    return (
-      <div className="flex items-center justify-center h-64">
-        <Loader className="w-8 h-8 animate-spin text-primary-600" />
-      </div>
-    );
+    return <PageLoader />;
   }
 
   if (!plan) {

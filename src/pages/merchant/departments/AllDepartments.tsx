@@ -26,6 +26,7 @@ import LucideIconRenderer from '../../../components/ui/LucideIconRenderer';
 import { usePaginatedQuery } from '../../../hooks/usePaginatedQuery';
 import { useBranch } from '../../../context/BranchContext';
 import Loader from '../../../components/ui/Loader';
+import PageLoader from '../../../components/ui/PageLoader';
 
 interface Department {
   _id: string;
@@ -137,7 +138,7 @@ const AllDepartments = () => {
   );
 
   if (loading) {
-    return <Loader variant="skeleton-list" count={8} />;
+    return <PageLoader />;
   }
 
     const handleAddDepartmentClick = () => {

@@ -1,7 +1,8 @@
 import React, { useState, useEffect } from 'react';
-import { Crown, Loader, Plus, Edit2, Trash2, X, RotateCw } from 'lucide-react';
+import { Crown, Plus, Edit2, Trash2, X, RotateCw } from 'lucide-react';
 import api, { adminAPI } from '../../services/api';
 import toast from 'react-hot-toast';
+import PageLoader from '../../components/ui/PageLoader';
 
 interface Category {
   _id: string;
@@ -218,11 +219,7 @@ const AdminFeatures = () => {
   };
 
   if (loading) {
-    return (
-      <div className="flex items-center justify-center h-96">
-        <Loader className="w-8 h-8 animate-spin text-primary-600" />
-      </div>
-    );
+    return <PageLoader />;
   }
 
   const allFeatures = Object.values(groupedFeatures).flatMap(group => group?.features || []).filter(f => f);

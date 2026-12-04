@@ -10,6 +10,7 @@ import ConfirmModal from '../modals/ConfirmModal';
 import ManageRolesModal from '../roles/ManageRolesModal';
 import LimitReachedModal from '../modals/LimitReachedModal';
 import PermissionGuard from '../guards/PermissionGuard';
+import PageLoader from '../ui/PageLoader';
 
 interface TeamMember {
   _id: string;
@@ -270,11 +271,7 @@ const TeamManagement = () => {
 
       {/* Team Table */}
       <div className="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl overflow-hidden">
-        {loading ? (
-          <div className="flex items-center justify-center py-12">
-            <Loader className="w-8 h-8 animate-spin text-primary-500" />
-          </div>
-        ) : members.length === 0 ? (
+        {loading ? (<PageLoader />) : members.length === 0 ? (
           <div className="text-center py-12">
             <p className="text-gray-600 dark:text-gray-400">No team members found</p>
           </div>

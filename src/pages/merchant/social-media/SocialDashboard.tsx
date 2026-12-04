@@ -20,6 +20,7 @@ import BranchSelectionModal from '../../../components/social-media/BranchSelecti
 import { useSocialBranchSelection } from '../../../hooks/useSocialBranchSelection';
 import Loader from '../../../components/ui/Loader';
 import toast from 'react-hot-toast';
+import PageLoader from '../../../components/ui/PageLoader';
 
 const SocialDashboard: React.FC = () => {
   const navigate = useNavigate();
@@ -121,7 +122,7 @@ const SocialDashboard: React.FC = () => {
   ];
 
   if (loadingBranches) {
-    return <Loader variant="full-page" message="Loading branches..." />;
+    return <PageLoader />;
   }
 
   return (

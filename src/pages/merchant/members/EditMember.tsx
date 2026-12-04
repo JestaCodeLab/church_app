@@ -7,6 +7,7 @@ import FeatureGate from '../../../components/access/FeatureGate';
 import { PermissionRoute } from '../../../components/guards/PermissionRoute';
 import { useBranch } from '../../../context/BranchContext';
 import BranchField from '../../../components/forms/BranchField';
+import PageLoader from '../../../components/ui/PageLoader';
 
 const EditMember = () => {
   const navigate = useNavigate();
@@ -201,14 +202,7 @@ const EditMember = () => {
   };
 
   if (fetching) {
-    return (
-      <div className="min-h-screen bg-gray-50 dark:bg-gray-900 flex items-center justify-center">
-        <div className="text-center">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary-600 mx-auto mb-4"></div>
-          <p className="text-gray-600 dark:text-gray-400">Loading member details...</p>
-        </div>
-      </div>
-    );
+    return <PageLoader />;
   }
 
   return (

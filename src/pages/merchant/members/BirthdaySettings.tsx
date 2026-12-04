@@ -17,6 +17,7 @@ import { showToast } from '../../../utils/toasts';
 import { checkFeatureAccess } from '../../../utils/featureAccess';
 import FeatureGate from '../../../components/access/FeatureGate';
 import { PermissionRoute } from '../../../components/guards/PermissionRoute';
+import PageLoader from '../../../components/ui/PageLoader';
 
 interface AutomationSettings {
   enabled: boolean;
@@ -131,11 +132,7 @@ const BirthdaySettings: React.FC = () => {
     .replace(/{{churchName}}/g, 'Your Church');
 
   if (loading) {
-    return (
-      <div className="flex items-center justify-center h-64">
-        <Loader className="w-8 h-8 animate-spin text-primary-600" />
-      </div>
-    );
+    return <PageLoader />;
   }
 
   return (

@@ -14,6 +14,7 @@ import {
 import { socialMediaAPI } from '../../../services/api';
 import { SocialTemplate, TEMPLATE_CATEGORIES, PLATFORM_INFO } from '../../../types/socialMedia';
 import toast from 'react-hot-toast';
+import PageLoader from '../../../components/ui/PageLoader';
 
 const SocialTemplates: React.FC = () => {
   const navigate = useNavigate();
@@ -181,11 +182,7 @@ const SocialTemplates: React.FC = () => {
       </div>
 
       {/* Template Grid */}
-      {loading ? (
-        <div className="flex items-center justify-center py-16">
-          <Loader2 className="w-8 h-8 animate-spin text-primary-600" />
-        </div>
-      ) : templates.length === 0 ? (
+      {loading ? (<PageLoader />) : templates.length === 0 ? (
         <div className="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-12 text-center">
           <FileText className="w-12 h-12 text-gray-300 dark:text-gray-600 mx-auto mb-3" />
           <p className="text-gray-500 dark:text-gray-400 mb-3">

@@ -6,7 +6,7 @@ import api, { messagingAPI } from '../../../services/api';
 import FeatureGate from '../../../components/access/FeatureGate';
 import { usePaginatedQuery } from '../../../hooks/usePaginatedQuery';
 import { usePageTour } from '../../../hooks/usePageTour';
-import Loader from '../../../components/ui/Loader';
+import PageLoader from '../../../components/ui/PageLoader';
 
 interface Recipient {
   phoneNumber: string;
@@ -332,7 +332,7 @@ const SMSHistory = () => {
   const paginatedData = currentData;
 
   if (loading) {
-    return <Loader variant="skeleton-list" count={8} />;
+    return <PageLoader />;
   }
 
   return (
