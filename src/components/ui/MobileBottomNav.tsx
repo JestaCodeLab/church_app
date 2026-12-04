@@ -50,7 +50,14 @@ const MobileBottomNav: React.FC<MobileBottomNavProps> = ({ onOpenMore }) => {
   return (
     <nav
       className="lg:hidden fixed bottom-0 left-0 right-0 z-30 bg-white dark:bg-gray-800 border-t border-gray-200 dark:border-gray-700 flex items-stretch h-16"
-      style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
+      style={{
+        paddingBottom: 'env(safe-area-inset-bottom)',
+        // Forces its own compositor layer so iOS Safari doesn't repaint/rescale
+        // this fixed bar while the dynamic address bar collapses during scroll.
+        transform: 'translateZ(0)',
+        WebkitTransform: 'translateZ(0)',
+        backfaceVisibility: 'hidden',
+      }}
     >
       {items.map(item => {
         const Icon = item.icon;

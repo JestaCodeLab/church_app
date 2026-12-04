@@ -491,6 +491,9 @@ const PartnershipDetails = () => {
         transactionData.lastName = lastName;
         transactionData.email = guestData.email;
         transactionData.tierId = defaultTier._id;
+      } else if (selectedPartnerForTransaction) {
+        // Existing partner selected from search - backend just needs the registrationId
+        transactionData.registrationId = selectedPartnerForTransaction._id;
       } else {
         // Member transaction
         if (!selectedMember) {
@@ -530,9 +533,10 @@ const PartnershipDetails = () => {
       });
       setMemberSearchQuery('');
       setSelectedMember(null);
+      setSelectedPartnerForTransaction(null);
       setGuestData({ fullName: '', phone: '', email: '' });
       setTransactionTab('member');
-      
+
       // Load transactions with current month filter (default behavior)
       const now = new Date();
       const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
@@ -3073,6 +3077,7 @@ const PartnershipDetails = () => {
                   setShowAddTransactionModal(false);
                   setMemberSearchQuery('');
                   setSelectedMember(null);
+                  setSelectedPartnerForTransaction(null);
                   setGuestData({ fullName: '', phone: '', email: '' });
                   setTransactionTab('member');
                 }}
@@ -3340,6 +3345,7 @@ const PartnershipDetails = () => {
                     setShowAddTransactionModal(false);
                     setMemberSearchQuery('');
                     setSelectedMember(null);
+                    setSelectedPartnerForTransaction(null);
                     setGuestData({ fullName: '', phone: '', email: '' });
                     setTransactionTab('member');
                   }}
