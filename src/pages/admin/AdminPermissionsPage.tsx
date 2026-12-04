@@ -3,6 +3,7 @@ import { Plus, Edit2, Trash2, ChevronDown, ChevronUp, Shield, Tag, Zap } from 'l
 import api from '../../services/api';
 import { showToast } from '../../utils/toasts';
 import { CreatePermissionModal, AssignPermissionsModal, EditPermissionModal } from '../../components/permissions';
+import PageLoader from '../../components/ui/PageLoader';
 
 interface Permission {
   _id: string;
@@ -110,14 +111,7 @@ const AdminPermissionsPage = () => {
   const categories = Array.from(new Set(permissions.map(p => p.category)));
 
   if (loading) {
-    return (
-      <div className="flex items-center justify-center h-screen">
-        <div className="text-center">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary-600 mx-auto mb-4"></div>
-          <p className="text-gray-600 dark:text-gray-400">Loading permissions...</p>
-        </div>
-      </div>
-    );
+    return <PageLoader />;
   }
 
   return (

@@ -2,9 +2,9 @@ import React, { useState, useEffect } from 'react';
 import { Music, Music2, Apple, Radio, Volume2, Copy, Check, Settings, Trash2, ExternalLink } from 'lucide-react';
 import { audioPlatformAPI } from '../../../services/api';
 import { showToast } from '../../../utils/toasts';
-import Loader from '../../../components/ui/Loader';
 import PlatformConnectModal from '../../../components/sermons/PlatformConnectModal';
 import ConfirmModal from '../../../components/modals/ConfirmModal';
+import PageLoader from '../../../components/ui/PageLoader';
 
 interface AudioPlatformAccount {
   _id: string;
@@ -125,7 +125,7 @@ const AudioDistribution: React.FC = () => {
   };
 
   if (loading) {
-    return <Loader variant="skeleton-dashboard" />;
+    return <PageLoader />;
   }
 
   return (

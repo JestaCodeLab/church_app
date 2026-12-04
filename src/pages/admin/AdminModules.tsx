@@ -2,8 +2,9 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { adminAPI } from '../../services/api';
-import { Plus, Edit2, Trash2, X, Loader, RotateCw } from 'lucide-react';
+import { Plus, Edit2, Trash2, X, RotateCw } from 'lucide-react';
 import toast from 'react-hot-toast';
+import PageLoader from '../../components/ui/PageLoader';
 
 interface PermissionCategory {
   _id: string;
@@ -183,11 +184,7 @@ const AdminModules: React.FC = () => {
   };
 
   if (loading) {
-    return (
-      <div className="flex items-center justify-center h-64">
-        <Loader className="w-8 h-8 animate-spin text-primary-600" />
-      </div>
-    );
+    return <PageLoader />;
   }
 
   return (

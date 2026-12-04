@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import api from '../../../services/api';
 import { showToast } from '../../../utils/toasts';
+import PageLoader from '../../../components/ui/PageLoader';
 
 interface SenderIdRequest {
   merchantId: string;
@@ -181,11 +182,7 @@ const AdminSenderIds = () => {
   };
 
   if (loading) {
-    return (
-      <div className="flex items-center justify-center h-64">
-        <Loader className="w-8 h-8 animate-spin text-primary-600" />
-      </div>
-    );
+    return <PageLoader />;
   }
 
   return (

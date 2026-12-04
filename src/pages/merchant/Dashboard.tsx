@@ -32,7 +32,7 @@ import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContai
 import api from '../../services/api';
 import { showToast } from '../../utils/toasts';
 import { usePageTour } from '../../hooks/usePageTour';
-import Loader from '../../components/ui/Loader';
+import PageLoader from '../../components/ui/PageLoader';
 
 const getDepartmentIconAndColor = (deptName: string, index: number) => {
   const name = (deptName || '').toLowerCase();
@@ -144,13 +144,7 @@ const Dashboard = () => {
   };
 
   if (loading) {
-    return (
-      <div className="min-h-screen rounded-lg dark:bg-gray-900">
-        <div className="max-w-8xl mx-auto px-4 sm:px-6 lg:px-4 py-4">
-          <Loader variant="skeleton-dashboard" />
-        </div>
-      </div>
-    );
+    return <PageLoader />;
   }
 
   return (

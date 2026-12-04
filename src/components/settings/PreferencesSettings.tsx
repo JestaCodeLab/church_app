@@ -4,6 +4,7 @@ import { useTheme } from '../../context/ThemeContext';
 import { settingsAPI } from '../../services/api';
 import { showToast } from '../../utils/toasts';
 import { Sun, Moon, Monitor, ChevronDown } from 'lucide-react';
+import PageLoader from '../ui/PageLoader';
 
 const PreferencesSettings = () => {
   const { language, setLanguage } = useLanguage();
@@ -64,14 +65,7 @@ const PreferencesSettings = () => {
   ];
 
   if (loading) {
-    return (
-      <div className="mt-3 bg-gray-50 dark:bg-gray-900 flex items-center justify-center">
-        <div className="text-center">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary-600 mx-auto mb-4"></div>
-          <p className="text-gray-600 dark:text-gray-400">Loading preferences...</p>
-        </div>
-      </div>
-    )
+    return <PageLoader />;
   }
 
   return (

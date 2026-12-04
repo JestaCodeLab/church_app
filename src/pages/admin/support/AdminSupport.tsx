@@ -4,7 +4,6 @@ import {
   Search,
   ChevronLeft,
   ChevronRight,
-  Loader2,
   TrendingUp,
   Clock,
   CheckCircle2,
@@ -15,6 +14,7 @@ import {
 import { adminSupportAPI } from '../../../services/api';
 import { useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
+import PageLoader from '../../../components/ui/PageLoader';
 
 interface Ticket {
   _id: string;
@@ -213,11 +213,7 @@ const AdminSupport: React.FC = () => {
 
       {/* Tickets Table */}
       <div className="bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 overflow-hidden">
-        {loading ? (
-          <div className="flex items-center justify-center py-16">
-            <Loader2 className="w-8 h-8 animate-spin text-primary-600" />
-          </div>
-        ) : tickets.length === 0 ? (
+        {loading ? (<PageLoader />) : tickets.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-16 text-gray-400">
             <LifeBuoy className="w-12 h-12 mb-3 opacity-30" />
             <p className="text-base font-medium">No tickets found</p>

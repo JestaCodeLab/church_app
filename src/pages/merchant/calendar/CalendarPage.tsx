@@ -7,6 +7,7 @@ import { Plus, ChevronLeft, ChevronRight } from 'lucide-react';
 import { calendarAPI } from '../../../services/api';
 import { showToast } from '../../../utils/toasts';
 import CalendarEventModal from '../../../components/calendar/CalendarEventModal';
+import PageLoader from '../../../components/ui/PageLoader';
 import './CalendarPage.css';
 
 const localizer = dateFnsLocalizer({
@@ -185,11 +186,7 @@ const CalendarPage: React.FC = () => {
 
       {/* Calendar container */}
       <div className="flex-1 bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 overflow-hidden">
-        {loading ? (
-          <div className="flex items-center justify-center h-64">
-            <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary-600" />
-          </div>
-        ) : (
+        {loading ? (<PageLoader />) : (
           <Calendar
             localizer={localizer}
             events={events}

@@ -5,6 +5,7 @@ import axios from 'axios';
 import toast from 'react-hot-toast';
 import ThemeToggle from '../../components/ui/ThemeToggle';
 import { validatePhone } from '../../utils/validators';
+import PageLoader from '../../components/ui/PageLoader';
 
 const EventCheckIn = () => {
   // Support both old (qrData) and new (eventId) params
@@ -199,14 +200,7 @@ const EventCheckIn = () => {
 
   // Loading state
   if (loading) {
-    return (
-      <div className="min-h-screen bg-gradient-to-br from-primary-50 to-blue-50 dark:from-gray-900 dark:to-gray-800 flex items-center justify-center p-4">
-        <div className="text-center">
-          <Loader className="w-12 h-12 animate-spin text-primary-600 mx-auto mb-4" />
-          <p className="text-gray-600 dark:text-gray-400">Loading event...</p>
-        </div>
-      </div>
-    );
+    return <PageLoader fullScreen />;
   }
 
   // Error state - Event not found

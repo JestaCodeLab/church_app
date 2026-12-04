@@ -29,6 +29,7 @@ import { socialMediaAPI } from '../../../services/api';
 import { SocialPost, PLATFORM_INFO, Platform } from '../../../types/socialMedia';
 import PostStatusBadge from '../../../components/social-media/PostStatusBadge';
 import toast from 'react-hot-toast';
+import PageLoader from '../../../components/ui/PageLoader';
 
 const PLATFORM_ICONS: Record<string, React.FC<{ className?: string }>> = {
   facebook: Facebook,
@@ -109,11 +110,7 @@ const PostDetail: React.FC = () => {
   };
 
   if (loading || !post) {
-    return (
-      <div className="flex items-center justify-center h-64">
-        <Loader2 className="w-8 h-8 animate-spin text-primary-600" />
-      </div>
-    );
+    return <PageLoader />;
   }
 
   // Aggregate engagement across all platforms

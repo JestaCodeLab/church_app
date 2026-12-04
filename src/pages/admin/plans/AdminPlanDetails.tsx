@@ -10,11 +10,11 @@ import {
   CheckCircle,
   XCircle,
   Crown,
-  Loader,
   BarChart3
 } from 'lucide-react';
 import { planAPI } from '../../../services/api';
 import { showToast } from '../../../utils/toasts';
+import PageLoader from '../../../components/ui/PageLoader';
 
 const AdminPlanDetails = () => {
   const { id } = useParams<{ id: string }>();
@@ -67,11 +67,7 @@ const AdminPlanDetails = () => {
   };
 
   if (loading) {
-    return (
-      <div className="flex items-center justify-center h-64">
-        <Loader className="w-8 h-8 animate-spin text-primary-600" />
-      </div>
-    );
+    return <PageLoader />;
   }
 
   if (!plan) {

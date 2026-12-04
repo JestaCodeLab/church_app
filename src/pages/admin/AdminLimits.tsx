@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Loader, Save, Plus, Edit2, Trash2, X } from 'lucide-react';
 import { adminAPI } from '../../services/api';
 import { showToast } from '../../utils/toasts';
+import PageLoader from '../../components/ui/PageLoader';
 
 interface LimitDefinition {
   _id: string;
@@ -205,11 +206,7 @@ const AdminLimits = () => {
     }));
 
   if (loading) {
-    return (
-      <div className="flex items-center justify-center h-64">
-        <Loader className="w-8 h-8 animate-spin text-primary-600" />
-      </div>
-    );
+    return <PageLoader />;
   }
 
   return (

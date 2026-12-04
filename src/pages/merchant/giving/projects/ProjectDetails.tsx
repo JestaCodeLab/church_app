@@ -36,6 +36,7 @@ import EditProjectPartnerModal from './EditProjectPartnerModal';
 import QRCodeModal from '../../../../components/modals/QRCodeModal';
 import DatePicker from '../../../../components/ui/DatePicker';
 import TimePicker from '../../../../components/ui/TimePicker';
+import PageLoader from '../../../../components/ui/PageLoader';
 
 interface Tier {
   _id?: string;
@@ -1322,16 +1323,7 @@ const ProjectDetails = () => {
   const partnersTotalPages = Math.ceil(filteredPartners.length / partnersPerPage);
 
   if (loading || !project) {
-    return (
-      <div className="flex items-center justify-center min-h-screen">
-        <div className="text-center">
-          <div className="inline-block animate-spin rounded-full h-8 w-8 border-b-2 border-primary-600"></div>
-          <p className="mt-2 text-sm text-gray-500 dark:text-gray-400">
-            {!loading && !project ? 'Project not found' : 'Loading project details...'}
-          </p>
-        </div>
-      </div>
-    );
+    return <PageLoader />;
   }
 
   const progress = calculateProgress(
@@ -1906,16 +1898,7 @@ const ProjectDetails = () => {
                 </tr>
               </thead>
               <tbody className="bg-white dark:bg-gray-800 divide-y divide-gray-200 dark:divide-gray-700">
-                {loading ? (
-                  <tr>
-                    <td colSpan={6} className="px-6 py-16">
-                      <div className="flex flex-col items-center justify-center">
-                        <Loader2 className="w-8 h-8 text-primary-500 animate-spin mb-3" />
-                        <p className="text-sm text-gray-500 dark:text-gray-400">Loading partners...</p>
-                      </div>
-                    </td>
-                  </tr>
-                ) : loadingPartners ? (
+                {loading ? (<tr><td colSpan={6} className="px-6 py-16"><PageLoader /></td></tr>) : loadingPartners ? (
                   <tr>
                     <td colSpan={6} className="px-6 py-16">
                       <div className="flex flex-col items-center justify-center">

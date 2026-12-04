@@ -19,6 +19,7 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { supportAPI } from '../../../services/api';
 import { useAuth } from '../../../context/AuthContext';
 import toast from 'react-hot-toast';
+import PageLoader from '../../../components/ui/PageLoader';
 
 interface Message {
   _id: string;
@@ -141,11 +142,7 @@ const SupportTicketDetail: React.FC = () => {
   const canCancel = ticket && ['open', 'pending_church'].includes(ticket.status);
 
   if (loading) {
-    return (
-      <div className="flex items-center justify-center min-h-96">
-        <Loader2 className="w-8 h-8 animate-spin text-primary-600" />
-      </div>
-    );
+    return <PageLoader />;
   }
 
   if (!ticket) {

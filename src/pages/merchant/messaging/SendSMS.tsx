@@ -27,6 +27,7 @@ import { Link } from 'react-router-dom';
 import ConfirmModal from '../../../components/modals/ConfirmModal';
 import FeatureGate from '../../../components/access/FeatureGate';
 import { useBranch } from '../../../context/BranchContext';
+import PageLoader from '../../../components/ui/PageLoader';
 
 interface Member {
   _id: string;
@@ -599,11 +600,7 @@ const SendSMS = () => {
   };
 
   if (loading) {
-    return (
-      <div className="flex items-center justify-center h-64">
-        <Loader className="w-8 h-8 animate-spin text-primary-600" />
-      </div>
-    );
+    return <PageLoader />;
   }
 
   return (

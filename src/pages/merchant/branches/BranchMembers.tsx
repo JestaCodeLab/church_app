@@ -18,6 +18,7 @@ import { showToast } from '../../../utils/toasts';
 import FeatureGate from '../../../components/access/FeatureGate';
 import PermissionGuard from '../../../components/guards/PermissionGuard';
 import { usePaginatedQuery } from '../../../hooks/usePaginatedQuery';
+import PageLoader from '../../../components/ui/PageLoader';
 
 interface Member {
   _id: string;
@@ -258,11 +259,7 @@ const BranchMembers = () => {
   };
 
   if (loading) {
-    return (
-      <div className="flex items-center justify-center h-64">
-        <Loader className="w-8 h-8 animate-spin text-primary-600" />
-      </div>
-    );
+    return <PageLoader />;
   }
 
   if (!branch) return null;

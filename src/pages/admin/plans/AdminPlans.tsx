@@ -21,6 +21,7 @@ import {
 import { planAPI } from '../../../services/api';
 import { showToast } from '../../../utils/toasts';
 import ConfirmModal from '../../../components/modals/ConfirmModal';
+import PageLoader from '../../../components/ui/PageLoader';
 
 const AdminPlans = () => {
   const navigate = useNavigate();
@@ -89,11 +90,7 @@ const AdminPlans = () => {
   };
 
   if (loading) {
-    return (
-      <div className="flex items-center justify-center h-64">
-        <Loader className="w-8 h-8 animate-spin text-primary-600" />
-      </div>
-    );
+    return <PageLoader />;
   }
 
   // Calculate statistics

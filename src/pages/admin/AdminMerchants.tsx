@@ -20,6 +20,7 @@ import {
 import { adminAPI } from '../../services/api';
 import toast from 'react-hot-toast';
 import { useNavigate } from 'react-router-dom';
+import PageLoader from '../../components/ui/PageLoader';
 
 interface Merchant {
   _id: string;
@@ -247,11 +248,7 @@ const AdminMerchants = () => {
 
       {/* Merchants Table */}
       <div className="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 overflow-hidden">
-        {loading ? (
-          <div className="flex items-center justify-center h-64">
-            <Loader className="w-8 h-8 animate-spin text-primary-600" />
-          </div>
-        ) : merchants.length === 0 ? (
+        {loading ? (<PageLoader />) : merchants.length === 0 ? (
           <div className="text-center py-12">
             <Building2 className="w-12 h-12 text-gray-400 mx-auto mb-4" />
             <p className="text-gray-600 dark:text-gray-400">No merchants found</p>

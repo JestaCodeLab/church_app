@@ -11,7 +11,6 @@ import {
   XCircle,
   CheckCircle,
   AlertTriangle,
-  Loader,
   Building2,
   Activity,
   Clock,
@@ -23,6 +22,7 @@ import { adminAPI } from '../../services/api';
 import toast from 'react-hot-toast';
 import { useNavigate, useParams } from 'react-router-dom';
 import ConfirmModal from '../../components/modals/ConfirmModal';
+import PageLoader from '../../components/ui/PageLoader';
 
 const AdminUserDetails = () => {
   const navigate = useNavigate();
@@ -181,11 +181,7 @@ const confirmStatusChange = async () => {
   ];
 
   if (loading) {
-    return (
-      <div className="flex items-center justify-center h-64">
-        <Loader className="w-8 h-8 animate-spin text-primary-600" />
-      </div>
-    );
+    return <PageLoader />;
   }
 
   if (!data) {

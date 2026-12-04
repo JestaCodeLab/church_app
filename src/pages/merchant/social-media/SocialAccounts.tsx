@@ -22,6 +22,7 @@ import WhatsAppQRModal from '../../../components/social-media/WhatsAppQRModal';
 import BranchSelectionModal from '../../../components/social-media/BranchSelectionModal';
 import { useSocialBranchSelection } from '../../../hooks/useSocialBranchSelection';
 import toast from 'react-hot-toast';
+import PageLoader from '../../../components/ui/PageLoader';
 
 const SocialAccounts: React.FC = () => {
   const [searchParams] = useSearchParams();
@@ -202,11 +203,7 @@ const SocialAccounts: React.FC = () => {
 
 
   if (loadingBranches) {
-    return (
-      <div className="flex items-center justify-center h-64">
-        <Loader2 className="w-8 h-8 animate-spin text-primary-600" />
-      </div>
-    );
+    return <PageLoader />;
   }
 
   return (
@@ -222,11 +219,7 @@ const SocialAccounts: React.FC = () => {
       </div>
 
       {/* Loading state for accounts */}
-      {loading && (
-        <div className="flex items-center justify-center py-12">
-          <Loader2 className="w-8 h-8 animate-spin text-primary-600" />
-        </div>
-      )}
+      {loading && <PageLoader />}
 
       {/* Connect New Account */}
       {!loading && (

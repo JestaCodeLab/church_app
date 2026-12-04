@@ -5,8 +5,7 @@ import {
   Clock,
   AlertTriangle,
   RefreshCw,
-  Eye,
-  Loader,
+  Eye
 } from 'lucide-react';
 import {
   LineChart,
@@ -27,6 +26,7 @@ import { formatCurrency } from '../../utils/currency';
 import { format } from 'date-fns';
 import toast from 'react-hot-toast';
 import { useNavigate } from 'react-router-dom';
+import PageLoader from '../../components/ui/PageLoader';
 
 interface Merchant {
   _id: string;
@@ -161,11 +161,7 @@ const FinanceOverview: React.FC = () => {
   const failedAmount = summary?.byStatus?.failed?.amount || 0;
 
   if (loading) {
-    return (
-      <div className="flex items-center justify-center h-96">
-        <Loader className="w-8 h-8 animate-spin text-primary-600" />
-      </div>
-    );
+    return <PageLoader />;
   }
 
   return (

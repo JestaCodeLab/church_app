@@ -33,6 +33,7 @@ import { SocialAccount, SocialPost, PLATFORM_INFO, Platform } from '../../../typ
 import FacebookPreview from '../../../components/social-media/FacebookPreview';
 import InstagramPreview from '../../../components/social-media/InstagramPreview';
 import toast from 'react-hot-toast';
+import PageLoader from '../../../components/ui/PageLoader';
 
 const IG_CHAR_LIMIT = 2200;
 const FB_CHAR_LIMIT = 63206;
@@ -325,11 +326,7 @@ const CreatePost: React.FC = () => {
   const igAccount = accounts.find(a => selectedAccounts.includes(a._id) && a.platform === 'instagram');
 
   if (loading) {
-    return (
-      <div className="flex items-center justify-center h-64">
-        <Loader2 className="w-8 h-8 animate-spin text-primary-600" />
-      </div>
-    );
+    return <PageLoader />;
   }
 
   return (

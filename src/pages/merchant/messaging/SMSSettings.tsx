@@ -5,7 +5,7 @@ import { showToast } from '../../../utils/toasts';
 import ConfirmModal from '../../../components/modals/ConfirmModal';
 import { checkFeatureAccess } from '../../../utils/featureAccess';
 import FeatureGate from '../../../components/access/FeatureGate';
-import Loader from '../../../components/ui/Loader';
+import PageLoader from '../../../components/ui/PageLoader';
 
 interface SenderIdStatus {
   hasCustomSenderId: boolean;
@@ -106,7 +106,7 @@ const SMSSettings = () => {
   };
 
   if (loading) {
-    return <Loader variant="skeleton-list" count={3} />;
+    return <PageLoader />;
   }
 
   const state = status?.status || 'none';

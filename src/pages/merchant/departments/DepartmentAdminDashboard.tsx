@@ -12,6 +12,7 @@ import { departmentAPI } from '../../../services/api';
 import { showToast } from '../../../utils/toasts';
 import { useAuth } from '../../../context/AuthContext';
 import LucideIconRenderer from '../../../components/ui/LucideIconRenderer';
+import PageLoader from '../../../components/ui/PageLoader';
 
 const DepartmentAdminDashboard = () => {
   const navigate = useNavigate();
@@ -62,11 +63,7 @@ const DepartmentAdminDashboard = () => {
   };
 
   if (loading) {
-    return (
-      <div className="flex items-center justify-center h-64">
-        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary-600"></div>
-      </div>
-    );
+    return <PageLoader />;
   }
 
   return (

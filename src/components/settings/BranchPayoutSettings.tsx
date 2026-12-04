@@ -5,6 +5,7 @@ import {
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { branchPayoutAPI, financeAPI } from '../../services/api';
+import PageLoader from '../ui/PageLoader';
 
 interface SubaccountStatus {
   status: 'none' | 'pending' | 'active' | 'inactive' | 'failed';
@@ -433,11 +434,7 @@ const BranchPayoutSettings = () => {
   };
 
   // ── Loading ────────────────────────────────────────────────────────────────
-  if (loading) return (
-    <div className="flex items-center justify-center py-20">
-      <Loader size={22} className="animate-spin text-primary-500" />
-    </div>
-  );
+  if (loading) return <PageLoader />;
 
   // ── KYC not approved ───────────────────────────────────────────────────────
   if (kycStatus !== 'approved') return (

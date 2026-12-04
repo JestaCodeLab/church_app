@@ -4,6 +4,7 @@ import { preacherAPI } from '../../../services/api';
 import ConfirmModal from '../../../components/modals/ConfirmModal';
 import { showToast } from '../../../utils/toasts';
 import Loader from '../../../components/ui/Loader';
+import PageLoader from '../../../components/ui/PageLoader';
 
 interface Preacher {
   _id: string;
@@ -132,9 +133,7 @@ const Preachers: React.FC = () => {
       </div>
 
       {/* List */}
-      {loading ? (
-        <Loader variant="skeleton-cards" count={3} />
-      ) : preachers.length === 0 ? (
+      {loading ? (<PageLoader />) : preachers.length === 0 ? (
         <div className="bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 p-12 text-center">
           <Mic2 className="w-12 h-12 text-gray-300 dark:text-gray-600 mx-auto mb-4" />
           <p className="text-gray-500 dark:text-gray-400 mb-4">No preachers yet. Add your first one.</p>

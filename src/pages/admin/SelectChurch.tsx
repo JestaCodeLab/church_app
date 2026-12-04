@@ -1,10 +1,11 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Building2, ArrowRight, Loader } from 'lucide-react';
+import { Building2, ArrowRight } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useMerchant } from '../../context/MerchantContext';
 import { adminAPI } from '../../services/api';
 import { showToast } from '../../utils/toasts';
+import PageLoader from '../../components/ui/PageLoader';
 
 interface Church {
   _id: string;
@@ -104,14 +105,7 @@ const SelectChurch = () => {
           </p>
         </div>
 
-        {loading ? (
-          <div className="flex items-center justify-center py-20">
-            <div className="text-center">
-              <Loader className="w-10 h-10 text-primary-600 dark:text-primary-400 animate-spin mx-auto mb-4" />
-              <p className="text-gray-600 dark:text-gray-400">Loading churches...</p>
-            </div>
-          </div>
-        ) : churches.length === 0 ? (
+        {loading ? (<PageLoader />) : churches.length === 0 ? (
           <div className="bg-white dark:bg-gray-800 rounded-xl shadow-lg border border-gray-200 dark:border-gray-700 p-12 text-center">
             <Building2 className="w-16 h-16 text-gray-300 dark:text-gray-600 mx-auto mb-4" />
             <h2 className="text-xl font-semibold text-gray-900 dark:text-gray-100 mb-2">

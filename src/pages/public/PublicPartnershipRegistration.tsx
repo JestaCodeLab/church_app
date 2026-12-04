@@ -5,6 +5,7 @@ import { partnershipAPI } from '../../services/api';
 import { showToast } from '../../utils/toasts';
 import { formatCurrency } from '../../utils/currency';
 import useSEO from '../../hooks/useSEO';
+import PageLoader from '../../components/ui/PageLoader';
 
 interface Tier {
   _id: string;
@@ -173,14 +174,7 @@ const PublicPartnershipRegistration = () => {
   };
 
   if (loading) {
-    return (
-      <div className="min-h-screen bg-gray-50 dark:bg-gray-900 flex items-center justify-center">
-        <div className="text-center">
-          <Loader2 className="w-12 h-12 text-primary-600 animate-spin mx-auto mb-4" />
-          <p className="text-gray-600 dark:text-gray-400">Loading partnership programme...</p>
-        </div>
-      </div>
-    );
+    return <PageLoader fullScreen />;
   }
 
   if (!programme) {

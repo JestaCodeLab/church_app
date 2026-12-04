@@ -22,6 +22,7 @@ import toast from 'react-hot-toast';
 import { formatCurrency, getMerchantCurrency } from '../../../utils/currency';
 import api from '../../../services/api';
 import ConfirmModal from '../../../components/modals/ConfirmModal';
+import PageLoader from '../../../components/ui/PageLoader';
 
 interface PaymentMethod {
   _id: string;
@@ -557,14 +558,7 @@ const Wallet = () => {
   };
 
   if (loading) {
-    return (
-      <div className="flex items-center justify-center min-h-screen">
-        <div className="text-center">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary-600 mx-auto mb-4"></div>
-          <p className="text-gray-600 dark:text-gray-400">Loading wallet...</p>
-        </div>
-      </div>
-    );
+    return <PageLoader />;
   }
 
   return (

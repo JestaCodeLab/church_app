@@ -7,6 +7,7 @@ import { useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import ConfirmModal from '../../../components/modals/ConfirmModal';
 import DatePicker from '../../../components/ui/DatePicker';
+import PageLoader from '../../../components/ui/PageLoader';
 
 interface Offering {
   _id: string;
@@ -605,11 +606,7 @@ const Offerings: React.FC = () => {
 
       {/* Table */}
       <div className="bg-white dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700 overflow-hidden">
-        {loading ? (
-          <div className="flex items-center justify-center h-64">
-            <Loader className="animate-spin text-gray-400" size={32} />
-          </div>
-        ) : offerings.length === 0 ? (
+        {loading ? (<PageLoader />) : offerings.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-16">
             <div className="mb-4 p-4 bg-gray-100 dark:bg-gray-700 rounded-full">
               <Calendar className="w-8 h-8 text-gray-500 dark:text-gray-400" />

@@ -8,6 +8,7 @@ import ConfirmModal from '../../../components/modals/ConfirmModal';
 import { showToast } from '../../../utils/toasts';
 import SermonShareModal from './SermonShareModal';
 import Loader from '../../../components/ui/Loader';
+import PageLoader from '../../../components/ui/PageLoader';
 
 interface Preacher {
   _id: string;
@@ -206,9 +207,7 @@ const VideoSermons: React.FC = () => {
       )}
 
       {/* Sermons Table */}
-      {loading ? (
-        <Loader variant="skeleton-cards" count={4} />
-      ) : sermons.length === 0 ? (
+      {loading ? (<PageLoader />) : sermons.length === 0 ? (
         <div className="bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 p-12 text-center">
           <Video className="w-12 h-12 text-gray-300 dark:text-gray-600 mx-auto mb-4" />
           <p className="text-gray-500 dark:text-gray-400 mb-4">No video sermons yet.</p>

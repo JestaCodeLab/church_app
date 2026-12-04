@@ -19,7 +19,6 @@ import {
   Gem,
   TrendingUp,
   DollarSign,
-  Loader,
   Coins,
   ChevronRight
 } from 'lucide-react';
@@ -28,6 +27,7 @@ import { showToast } from '../../../utils/toasts';
 import DeleteMemberModal from '../../../components/member/DeleteMemberModal';
 import FeatureGate from '../../../components/access/FeatureGate';
 import PermissionGuard from '../../../components/guards/PermissionGuard';
+import PageLoader from '../../../components/ui/PageLoader';
 
 const MemberDetails = () => {
   const navigate = useNavigate();
@@ -112,14 +112,7 @@ const MemberDetails = () => {
   };
 
   if (loading) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-gray-50 dark:bg-gray-900">
-        <div className="text-center">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary-600 dark:border-primary-400 mx-auto"></div>
-          <p className="mt-4 text-gray-600 dark:text-gray-400">Loading member details...</p>
-        </div>
-      </div>
-    );
+    return <PageLoader />;
   }
 
   if (!member) return null;

@@ -15,6 +15,7 @@ import RegistrationSettingsPanel from '../../../components/modals/RegistrationSe
 import { useAuth } from '../../../context/AuthContext';
 import PermissionGuard from '../../../components/guards/PermissionGuard';
 import Loader from '../../../components/ui/Loader';
+import PageLoader from '../../../components/ui/PageLoader';
 
 const AllMembers = () => {
   const { user, fetchAndUpdateSubscription } = useAuth();
@@ -780,9 +781,7 @@ const AllMembers = () => {
           </div>
 
           {/* Table */}
-          {loading ? (
-            <Loader variant="skeleton-table" count={8} />
-          ) : members.length === 0 ? (
+          {loading ? (<PageLoader />) : members.length === 0 ? (
             <div className="text-center py-12 flex flex-col items-center justify-center">
               <Users className="w-12 h-12 mx-auto text-gray-400 mb-4" />
               <p className="text-gray-500 mb-2 dark:text-gray-400">No members found</p>

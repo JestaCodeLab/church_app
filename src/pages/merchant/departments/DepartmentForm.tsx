@@ -12,6 +12,7 @@ import { useBranch } from '../../../context/BranchContext';
 import BranchField from '../../../components/forms/BranchField';
 import { DEPARTMENT_ICONS } from '../../../utils/departmentIconMap';
 import LucideIconRenderer from '../../../components/ui/LucideIconRenderer';
+import PageLoader from '../../../components/ui/PageLoader';
 
 
 const DAYS = ['None', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
@@ -214,11 +215,7 @@ const DepartmentForm = () => {
     };
 
   if (fetching) {
-    return (
-      <div className="flex items-center justify-center h-64">
-        <Loader className="w-8 h-8 animate-spin text-primary-600" />
-      </div>
-    );
+    return <PageLoader />;
   }
 
   return (

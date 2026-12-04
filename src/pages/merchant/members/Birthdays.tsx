@@ -23,6 +23,7 @@ import { checkFeatureAccess } from '../../../utils/featureAccess';
 import PermissionGuard from '../../../components/guards/PermissionGuard';
 import { usePaginatedQuery } from '../../../hooks/usePaginatedQuery';
 import Loader from '../../../components/ui/Loader';
+import PageLoader from '../../../components/ui/PageLoader';
 
 interface Birthday {
   _id: string;
@@ -224,7 +225,7 @@ const Birthdays: React.FC = () => {
   });
 
   if (loading) {
-    return <Loader variant="skeleton-list" count={6} />;
+    return <PageLoader />;
   }
 
   return (
